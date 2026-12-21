@@ -1128,6 +1128,10 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     </div>
     <div class="op-card">
       <div class="op-id-strip" id="opIdStrip"></div>
+      <div style="display:flex;gap:12px;margin:12px 0">
+        <button type="button" id="opFaultBtn" style="flex:1;padding:20px;font:inherit;font-size:22px;font-weight:900;border:0;border-radius:14px;background:#dc2626;color:#fff">عندنا عطل</button>
+        <button type="button" id="opRunMainBtn" style="flex:1;padding:20px;font:inherit;font-size:22px;font-weight:900;border:0;border-radius:14px;background:#16a34a;color:#fff">اشتغلنا</button>
+      </div>
       <div class="op-mic-wrap">
         <button type="button" class="op-mic" id="opMicBtn" aria-label="ابدأ الكلام لتسجيل العطل بالصوت">
           <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
@@ -1137,7 +1141,10 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
         <span class="op-mic-hint" id="opStatus">دوس الميكروفون وقول اللي حصل، زي: «الليبل وقف 35 دقيقة على ضبط القطعية» — أو «وقفنا دلوقتي على الليبل» — أو «واقفين كهرباء على الفلر ومحتاجين كهربائي»</span>
       </div>
       <audio class="voice-audio" id="opAudio" controls aria-label="تشغيل تسجيلك الصوتي للمراجعة"></audio>
+      <div style="font-weight:900;margin-top:10px">اللي قلته — راجعه قبل التسجيل:</div>
       <div class="op-transcript empty" id="opTranscript">اللي هتقوله هيظهر هنا وانت بتتكلم…</div>
+      <textarea id="opTranscriptEdit" rows="2" placeholder="لو الكلام ما ظهرش أو فيه غلطة، اكتبه أو عدّله هنا بنفسك" style="width:100%;box-sizing:border-box;margin-top:8px;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font:inherit"></textarea>
+      <div style="font-weight:900;margin-top:8px">الكلام ده صح ولا لا؟ لو صح دوس «صح — سجّل»، ولو غلط عدّله فوق الأول.</div>
       <div class="parsed-box" id="opParsedBox">
         <div class="pb-title">النموذج فهم من كلامك:</div>
         <div class="parsed-chips" id="opChips"></div>
@@ -1151,7 +1158,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
         <img class="op-photo-preview" id="opPhotoPreview" alt="صورة العطل اللي هتتattach مع التسجيل" />
         <span class="voice-status" id="opPhotoStatus">الصورة اختيارية — التسجيل بيتم من غيرها عادي</span>
       </div>
-      <button type="button" class="op-submit" id="opSubmitBtn" disabled>سجّل</button>
+      <button type="button" class="op-submit" id="opSubmitBtn" disabled>صح — سجّل</button> <button type="button" id="opEditBtn" style="padding:12px 18px;border-radius:10px;font:inherit;font-weight:800">تعديل الكلام</button>
       <div id="opOpenArea"></div>
       <div id="opFixedByArea"></div>
     </div>
@@ -3077,7 +3084,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     document.querySelectorAll("#boardFilters .filter").forEach(function(x){
       x.classList.toggle("sel", x.getAttribute("data-f") === boardFilter);
     });
-    renderBoard();
+    renderBoard(); if(typeof renderOpPage === "function") renderOpPage();
     triggerAlarm("new", faults[0]);
     toast(effectivePlanned
       ? (wasAuto ? "النموذج لقاها مخططة في سكيدول النهاردة وعلّمها مخطط لوحده — " : (prodDecision ? "اتعلّمت مخطط بقرارك كمهندس/مدير إنتاج واتسجل القرار باسمك — " : "")) + "اتسجلت بداية " + plannedTitle(savedUtility) + " الساعة " + fmtTime(Date.now()) + " — خط " + savedLine
@@ -3928,7 +3935,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     chips.innerHTML = html;
     box.classList.add("show");
     btn.disabled = !(p.intent === "close" || p.makePlanned || p.machineName || p.utility || (opState.expectTech && p.fixedBy));
-    btn.textContent = p.intent === "close" ? "سجّل — اقفل العطل (اشتغلنا)" : (p.makePlanned ? (canMarkPlanned() ? "نفّذ أمر التخطيط" : "نفّذ (هيترفض لدورك)") : "سجّل");
+    btn.textContent = p.intent === "close" ? "صح — اقفل العطل (اشتغلنا)" : (p.makePlanned ? (canMarkPlanned() ? "نفّذ أمر التخطيط" : "نفّذ (هيترفض لدورك)") : "صح — سجّل");
   }
   function renderOpPage(){
     var strip = $("opIdStrip");
@@ -3938,24 +3945,20 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     } else {
       strip.innerHTML = '<span class="lk-tag">لسه ما سجلتش دخولك</span> <a href="#secIdentity" style="color:var(--blue-deep);font-weight:900">املأ بطاقة الدخول من صفحة «حسابي»</a> مرة واحدة — بعدها خطك واسمك بييجوا لوحدهم ومش هتقولهم في أي تسجيل';
     }
-    /* كارت العطل المفتوح على خط المشغل + زرار «اشتغلنا» */
+    /* كروت كل الأعطال المفتوحة على خط المشغل — كل عطل له زرار «اشتغلنا» بتاعه دايمًا */
     var area = $("opOpenArea");
     var line = operatorLockedLine();
-    var f = opOpenFaultFor(line);
-    if(f){
-      area.innerHTML = '<div class="op-open"><div class="oo-title">عطل مفتوح على خطك دلوقتي: ' + esc(f.machine) + ' — ' + esc(f.title) + '</div>'
+    var openFaults = line ? faults.filter(function(x){ return x.line === line && x.status !== "done"; }) : [];
+    if(openFaults.length){
+      area.innerHTML = openFaults.map(function(f){
+        return '<div class="op-open"><div class="oo-title">عطل مفتوح على خطك دلوقتي: ' + esc(f.machine) + ' — ' + esc(f.title) + '</div>'
         + '<div class="oo-meta">بدأ الساعة ' + fmtTime(f.startedAt) + ' · واقف من ' + fmtDur(Date.now() - f.startedAt) + (f.needs ? ' · محتاج ' + esc(f.needs) : '') + (f.plannedStop ? ' · توقف مخطط (مرافق)' : '') + '</div>'
-        + (f.comingTech
-            ? '<div class="op-coming">' + RUN_SVG + '<span>' + esc(f.comingTech) + ' جاي لك دلوقتي<span class="oc-sub">جاي يصلّح معاك — قال إنه جاي الساعة ' + fmtTime(f.comingAt) + '</span></span>'
-              + '<button type="button" class="coming-speak" id="opComingSpeak"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.6 5.4a9 9 0 0 1 0 13.2"/></svg> اسمعها بالصوت</button></div>'
-            : '<div class="op-waiting">لسه محدش قال إنه جاي للعطل ده — أول ما فني يدوس اسمه على العطل في اللوحة، هيظهر هنا «فلان جاي لك دلوقتي» وهيتنطق بالصوت.</div>')
-        + '<button type="button" class="op-run-btn" id="opRunBtn">اشتغلنا — سجّل الرجوع دلوقتي</button></div>';
-      var rb = $("opRunBtn");
-      if(rb) rb.addEventListener("click", function(){ closeOpOpenFault(null); });
-      var csb = $("opComingSpeak");
-      if(csb) csb.addEventListener("click", function(){
-        var ok = announceComing(f.comingTech);
-        if(!ok) toast("النطق بالصوت مش متاح في المتصفح ده — الشارة المكتوبة هي اللي شغالة");
+        + (f.voiceTranscript ? '<div class="oo-meta">اللي قلته: «' + esc(f.voiceTranscript) + '»</div>' : '')
+        + ''
+        + '<button type="button" class="op-run-btn" data-op-run="' + f.id + '">اشتغلنا — سجّل الرجوع دلوقتي</button></div>';
+      }).join("");
+      area.querySelectorAll("[data-op-run]").forEach(function(b){
+        b.addEventListener("click", function(){ closeOpOpenFault(null, +b.getAttribute("data-op-run")); });
       });
     } else {
       area.innerHTML = '<div class="op-none">' + (line ? 'مفيش عطل مفتوح على خطك دلوقتي' : 'اختر خطك من بطاقة الدخول عشان يظهر هنا العطل المفتوح على خطك') + '</div>';
@@ -4014,6 +4017,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
           var td = $("opTranscript");
           td.textContent = opState.text || "بيسمع…";
           td.classList.toggle("empty", !opState.text);
+          var ed=$("opTranscriptEdit"); if(ed) ed.value=opState.text;
           renderOpChips();
         };
         rec.onerror = function(ev){
@@ -4070,6 +4074,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     if(opState.recording) stopOpRec();
     opState.text = ""; opState.finalText = ""; opState.chunks = []; opState.audioUrl = ""; opState.photoUrl = "";
     var td = $("opTranscript");
+    var ed2=$("opTranscriptEdit"); if(ed2) ed2.value="";
     td.textContent = "اللي هتقوله هيظهر هنا وانت بتتكلم…";
     td.classList.add("empty");
     var au = $("opAudio"); au.removeAttribute("src"); au.classList.remove("show");
@@ -4079,9 +4084,10 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     opSetStatus("دوس الميكروفون وقول اللي حصل، زي: «الليبل وقف 35 دقيقة على ضبط القطعية» — أو «وقفنا دلوقتي على الليبل» — أو «واقفين كهرباء على الفلر ومحتاجين كهربائي»", false);
     renderOpChips();
   }
-  function closeOpOpenFault(fixedByName){
+  function closeOpOpenFault(fixedByName, faultId){
     var line = operatorLockedLine();
-    var f = opOpenFaultFor(line);
+    var f = faultId ? findFaultById(faultId) : opOpenFaultFor(line);
+    if(f && f.status === "done") f = null;
     if(!f && line){ /* مفيش مفتوح على خطه */ }
     if(!f){
       for(var i=0;i<faults.length;i++){ if(faults[i].status !== "done" && (!line || faults[i].line === line)){ f = faults[i]; break; } }
@@ -4108,6 +4114,22 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     renderBoard(); renderOpPage();
   }
   $("opMicBtn").addEventListener("click", function(){ opState.recording ? stopOpRec() : startOpRec(); });
+  $("opTranscriptEdit").addEventListener("input", function(){
+    opState.text = this.value.trim(); opState.finalText = opState.text;
+    var td = $("opTranscript"); td.textContent = opState.text || "اللي هتقوله هيظهر هنا وانت بتتكلم…";
+    td.classList.toggle("empty", !opState.text); renderOpChips();
+  });
+  $("opFaultBtn").addEventListener("click", function(){ opSetStatus("قول العطل بصوتك — خطك معروف من دخولك، مش محتاج تقوله", false); if(!opState.recording) startOpRec(); });
+  $("opRunMainBtn").addEventListener("click", function(){
+    var line=operatorLockedLine();
+    var open=line?faults.filter(function(x){return x.line===line&&x.status!=="done";}):[];
+    if(open.length){ closeOpOpenFault(null, open[0].id); }
+    else { toast("اشتغلنا — مفيش عطل مفتوح على خطك، وآخر عطل متقفل ومدته متسجلة"); renderOpPage(); }
+  });
+  $("opEditBtn").addEventListener("click", function(){ $("opTranscriptEdit").focus(); $("opTranscriptEdit").scrollIntoView({behavior:"smooth",block:"center"}); });
+  if(!(window.SpeechRecognition || window.webkitSpeechRecognition)){
+    opSetStatus("المتصفح ده مش بيحوّل الكلام لنص — اكتب اللي حصل في خانة «اللي قلته» تحت، وراجعه، وبعدين دوس «صح — سجّل». خطك بييجي من دخولك لوحده.", false);
+  }
   $("opPhotoInput").addEventListener("change", function(){
     var file = this.files && this.files[0];
     if(!file) return;
