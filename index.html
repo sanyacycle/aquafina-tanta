@@ -3317,7 +3317,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     $("userChip").textContent = ready ? identityLabel() : "لسه ما سجلتش دخولك — املأ بطاقة الدخول من صفحة «حسابي»";
     if(ready){
       $("idSummary").innerHTML = 'إنت مسجل دخولك باسم <b>' + esc(currentUser.name) + '</b> — الدور: <b>' + esc(currentUser.role) + '</b>'
-        + (currentUser.line ? ' — خطك: <b>خط ' + currentUser.line + '</b>، وكل الصفحات (الرئيسية وتسجيل العطل واللوحة والسكيدول) هتظهر لك خطك بس عشان تبقى مركز فيه' : ' — دورك بيشوف الأربع خطوط، بس متقسمة على الصفحات فوق عشان تركز في صفحة واحدة كل مرة')
+        + (currentUser.role === "مشغل" ? ' — خطك: <b>خط ' + currentUser.line + '</b>، وإنت المشغل الوحيد اللي له خط واحد: صفحاتك هتظهر لك خطك بس عشان تبقى مركز فيه' : ' — <b>إنت على كل الخطوط</b>، مش خط واحد: المهندسين والفنيين والمديرين ما بيختاروش خط في الدخول، وبيشوفوا الأربع خطوط (4 و5 و6 و8) في صفحاتهم')
         + '. <span class="ok-txt">أي بداية عطل أو «تم تشغيل» أو سبب حقيقي بعده هيتسجل باسمك لوحده.</span>'
         + (canMarkPlanned()
             ? ' <b style="color:var(--ok)">صلاحية التخطيط: دورك يقدر يعلّم أي وقفة «مخطط» (يدوي أو بالصوت «خلي … مخطط» أو من اللوحة أو من قايمة مخطط النهاردة)، وكل قرار هيتسجل باسمك ووقته.</b>'
@@ -4951,7 +4951,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   try{
     var savedId = JSON.parse(localStorage.getItem("aquafinaIdentity") || "null");
     if(savedId && savedId.name && ROLES.indexOf(savedId.role) !== -1){
-      currentUser = { name: savedId.name, role: savedId.role, line: savedId.line || "" };
+      currentUser = { name: savedId.name, role: savedId.role, line: savedId.role === "مشغل" ? (savedId.line || "") : "" };
       if(identityReady()) $("userName").value = currentUser.name;
       else currentUser = { name:"", role:"", line:"" };
     }
