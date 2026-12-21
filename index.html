@@ -998,6 +998,75 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     </div>
   </section>
 
+
+  <!-- بيانات حقيقية 19 و20 ديسمبر للمديرين والمهندسين -->
+  <section data-page="home" id="realDaysSec" aria-labelledby="h-realdays" style="margin-top:18px">
+    <style>
+      #realDaysSec .rd-switch{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+      #realDaysSec .rd-btn{padding:10px 18px;border-radius:999px;border:2px solid #0b4f7c;background:#fff;color:#0b4f7c;font-weight:800;cursor:pointer;font-size:16px}
+      #realDaysSec .rd-btn.on{background:#0b4f7c;color:#fff}
+      #realDaysSec .rd-note{background:#fff7e6;border:1px solid #e6c87a;border-radius:10px;padding:10px 14px;margin:8px 0;font-weight:700}
+      #realDaysSec .rd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+      #realDaysSec .rd-card{background:#fff;border:1px solid #d7e6f2;border-top:5px solid #0b7fab;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(11,79,124,.08)}
+      #realDaysSec .rd-card h3{margin:0 0 6px;color:#0b4f7c}
+      #realDaysSec .rd-prod{font-size:28px;font-weight:900;color:#083a5c}
+      #realDaysSec .rd-m{display:flex;justify-content:space-between;border-bottom:1px dashed #e3edf5;padding:5px 0}
+      #realDaysSec .rd-m b{direction:ltr}
+      #realDaysSec .rd-faults{margin:10px 0 0;padding-inline-start:18px}
+      #realDaysSec .rd-faults li{margin:4px 0}
+    </style>
+    <div class="sec-head">
+      <h2 id="h-realdays">الشاشة الرئيسية — المديرين والمهندسين</h2>
+      <span class="hint">بيانات حقيقية من تقارير الخطوط — اختر اليوم</span>
+    </div>
+    <div class="rd-switch">
+      <button type="button" class="rd-btn on" data-rd="19">يوم 19 ديسمبر 2026</button>
+      <button type="button" class="rd-btn" data-rd="20">يوم 20 ديسمبر 2026</button>
+    </div>
+    <div id="rdNote"></div>
+    <div class="rd-grid" id="rdGrid"></div>
+    <p class="hint" style="margin-top:10px">المؤشرات اللي عليها «-» بتتحسب تلقائيًا من تسجيلات التطبيق، وLost Profit محتاج ربح الكرتونة لكل مقاس.</p>
+    <script>
+    (function(){
+      var D={
+       "19":{note:"",lines:[
+        {n:"Line 4 — Sidel",prod:50229,net:83.7,gross:69.8,lost:9771,f:["النفخ/الإسطمبة: دقرات متكررة","الليبل الخارجي: توقفات متكررة","أوكمي: توقفات وتأخير كرتون"]},
+        {n:"Line 5 — Krones",prod:34000,net:88.2,gross:78.7,lost:4550,f:["الباليتيزر: توقف متكرر وهبوط إنتاج وعودة مشاكل الطبالي","كتاين الأكوتيبل/الكتاين: توقفات متكررة","كرتون الغلق: مسمار مقطوم وضبط متكرر"]},
+        {n:"Line 6 — Bulk",prod:9000,net:75.0,gross:46.9,lost:3000,f:["بدء التشغيل بعد تنظيف وتعقيم وانخفاض PH وتوقف نفخ وليبل","الليبل: تغيير بستم نجمة الجنب الشمال","الترانسبورت: عيوب بريفورم متكررة"]},
+        {n:"Line 8 — KHS",prod:30000,net:81.4,gross:67.6,lost:6846,f:["الليبل: فرق سرعة ونظافة درام وغراء ومقص وكاتر","شيكمات وحساس الفلر: دقرات وتوقفات متكررة","البالتيزر: اختلاف رصات متكرر"]}]},
+       "20":{note:"أرقام يوم 20 ديسمبر مبدئية — المحضر النهائي لسه غير مؤكد.",lines:[
+        {n:"Line 4 — Sidel (1.5 لتر)",prod:19000,net:33.5,gross:23.8,lost:37661,f:["أوكمي: وقوع زجاج بالمدخل وتأخير كرتون ودخول الكرتونة بزاوية وتوقفات متكررة","النفخ والإسطمبة: دقرات وبريفورم داخل الفرن وتوقف الفلر على زجاجة مشبرة وضبط حراريات","الليبل الخارجي: توقفات متكررة على الليزر والليبل الخارجي"]},
+        {n:"Line 5 — Krones",prod:38000,net:96.0,gross:88.0,lost:1600,f:["موتور طاولة الباليتيزر: فك الموتور وأخذه الورشة ثم تركيبه والتشغيل","الفلر ومخرجه: دقرات شيكمات ومخرج فلر وسير نزول البريفورم","الكتاين والسير الطاير: توقفات كهرباء ودقرات كتاين"]},
+        {n:"Line 6 — Bulk",prod:5200,net:29.5,gross:27.1,lost:12400,f:["النفخ: توقف النفخ أغلب اليوم على أكثر من سبب وزجاج يخرج بدون نفخ","النفخ والإسطمبة: بريفورم غير منفوخ وزجاج مخرم من إسطمبة 2 وانتظار النفخ بعد فلاش الفلر","مشاكل النفخ: زجاج منفوخ بشكل غير صحيح وعدم اكتمال النفخ"]},
+        {n:"Line 8 — KHS",prod:24000,net:59.0,gross:54.1,lost:16700,f:["الليبل: توقفات متكررة على عيوب خامة وحساس القطعية وتغيير الخامة","الفلر وحساسه وشيكماته: وقوع زجاج متكرر وضبط الكلامبات والكابر","النفخ: توقفات على بستم مدخل النفخ وسقوط زجاج من نجمة مخرج النفخ"]}]}
+      };
+      function fmt(x){return x.toLocaleString("en-US");}
+      function render(d){
+        var day=D[d];
+        document.getElementById("rdNote").innerHTML=day.note?'<div class="rd-note">'+day.note+'</div>':"";
+        document.getElementById("rdGrid").innerHTML=day.lines.map(function(L){
+          return '<div class="rd-card"><h3>'+L.n+'</h3><div class="rd-prod">'+fmt(L.prod)+'</div><div>الإنتاج والمحضر</div>'
+          +'<div class="rd-m"><span>Net Efficiency</span><b>'+L.net.toFixed(1)+'%</b></div>'
+          +'<div class="rd-m"><span>Gross Efficiency</span><b>'+L.gross.toFixed(1)+'%</b></div>'
+          +'<div class="rd-m"><span>Lost Cartons</span><b>'+fmt(L.lost)+'</b></div>'
+          +'<div class="rd-m"><span>Lost Profit</span><b>-</b></div>'
+          +'<div class="rd-m"><span>OEE / Availability / Productivity</span><b>-</b></div>'
+          +'<div class="rd-m"><span>Minor / Major Stops</span><b>-</b></div>'
+          +'<div class="rd-m"><span>MTBF / MTTR</span><b>-</b></div>'
+          +'<ol class="rd-faults">'+L.f.map(function(x){return '<li>'+x+'</li>';}).join("")+'</ol></div>';
+        }).join("");
+      }
+      document.querySelectorAll("#realDaysSec .rd-btn").forEach(function(b){
+        b.addEventListener("click",function(){
+          document.querySelectorAll("#realDaysSec .rd-btn").forEach(function(x){x.classList.remove("on");});
+          b.classList.add("on"); render(b.getAttribute("data-rd"));
+        });
+      });
+      render("19");
+    })();
+    </script>
+  </section>
+
   <!-- KPIs -->
   <div class="kpis" data-page="home" role="region" aria-label="ملخص اليوم">
     <div class="kpi">
