@@ -1132,6 +1132,11 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
         <button type="button" id="opFaultBtn" style="flex:1;padding:20px;font:inherit;font-size:22px;font-weight:900;border:0;border-radius:14px;background:#dc2626;color:#fff">عندنا عطل</button>
         <button type="button" id="opRunMainBtn" style="flex:1;padding:20px;font:inherit;font-size:22px;font-weight:900;border:0;border-radius:14px;background:#16a34a;color:#fff">اشتغلنا</button>
       </div>
+      <div id="opCounterCard" style="margin:14px 0;padding:16px;border:2px solid var(--blue);border-radius:16px;background:var(--blue-soft,#eaf4ff)">
+        <div style="font-size:20px;font-weight:900">قراءة العداد كل ساعة — مسؤوليتك إنت يا مشغل</div>
+        <div id="opCounterSummary" style="margin:8px 0;font-weight:700">قول «العداد كذا» بالصوت أو اكتبه أو صوّر العداد، والتطبيق يحسب إنتاج الساعة وكفاءتها على خطك وباسمك.</div>
+        <button type="button" id="opCounterBtn" style="width:100%;padding:16px;font:inherit;font-size:19px;font-weight:900;border:0;border-radius:14px;background:var(--blue);color:#fff">سجّل العداد دلوقتي</button>
+      </div>
       <div class="op-mic-wrap">
         <button type="button" class="op-mic" id="opMicBtn" aria-label="ابدأ الكلام لتسجيل العطل بالصوت">
           <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
@@ -1882,6 +1887,28 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
      صيانة لا — مدير صيانة لا — مشغل لا — مدير مصنع لا — أي حد تاني لا.
      البحث التلقائي في السكيدول مش قرار من اللي بيبلّغ: هو بيتبع القايمة اللي ظبطها الدوران دول بس */
   var PLANNED_ROLES = ["مهندس إنتاج","مدير إنتاج"];
+  /* كل واحد يفتح على صفحته بس: المشغل صفحته وخطه واسمه، وكل دور يشوف صفحاته المسموحة بس */
+  var ROLE_PAGES = {
+    "مشغل": ["voice","production","account"],
+    "مهندس إنتاج": ["home","production","register","board","schedule","account"],
+    "مهندس صيانة": ["home","production","register","board","schedule","account"],
+    "مدير إنتاج": ["home","production","register","board","schedule","account","admin","adminchat"],
+    "مدير صيانة": ["home","production","register","board","schedule","account"],
+    "مدير مصنع": ["home","production","register","board","schedule","account","admin","adminchat"],
+    "مدير P&S": ["home","production","board","schedule","account"],
+    "فني صيانة كهربية": ["board","register","account"],
+    "فني صيانة ميكانيكية": ["board","register","account"],
+    "مدخل بيانات": ["production","register","board","account"]
+  };
+  var ROLE_LANDING = {"مشغل":"voice","مهندس إنتاج":"home","مهندس صيانة":"home","مدير إنتاج":"home","مدير صيانة":"home","مدير مصنع":"home","مدير P&S":"home","فني صيانة كهربية":"board","فني صيانة ميكانيكية":"board","مدخل بيانات":"production"};
+  function allowedPages(){ return identityReady() ? (ROLE_PAGES[currentUser.role] || ["account"]) : ["account"]; }
+  function landingPage(){ return identityReady() ? (ROLE_LANDING[currentUser.role] || "account") : "account"; }
+  function applyPagePermissions(){
+    var allowed = allowedPages();
+    document.querySelectorAll("#pageNav [data-nav]").forEach(function(b){
+      b.style.display = allowed.indexOf(b.getAttribute("data-nav")) !== -1 ? "" : "none";
+    });
+  }
   function canMarkPlanned(){
     return PLANNED_ROLES.indexOf(currentUser.role) !== -1;
   }
@@ -2299,6 +2326,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
   var currentPage = "account";
   var autoNavDone = false;
   function showPage(p){
+    if(allowedPages().indexOf(p) === -1) p = landingPage();
+    applyPagePermissions();
     currentPage = p;
     document.querySelectorAll("[data-page]").forEach(function(el){
       el.style.display = el.getAttribute("data-page") === p ? "" : "none";
@@ -3287,6 +3316,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
        النموذج اليدوي بيضل طريق الصيانة والمديرين ومدخل البيانات */
     var regNav = document.querySelector('#pageNav [data-nav="register"]');
     if(regNav) regNav.style.display = locked ? "none" : "";
+    applyPagePermissions();
+    if(allowedPages().indexOf(currentPage) === -1 && identityReady()) showPage(landingPage());
     if(typeof renderOpPage === "function") renderOpPage();
     if(typeof renderProduction === "function") renderProduction();
     /* فلاتر لوحة الأعطال: المشغل مفيش عنده اختيار خطوط أصلًا — اللوحة على خطه بس.
@@ -3316,7 +3347,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
        وباقي الأدوار لصفحة النموذج اليدوي */
     if(ready && !autoNavDone && currentPage === "account"){
       autoNavDone = true;
-      showPage(currentUser.role === "مشغل" ? "voice" : "register");
+      showPage(landingPage());
     }
   }
   $("userName").addEventListener("input", function(){
@@ -3330,6 +3361,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     badge.textContent = ready ? "مسجل دخولك ✓" : "لسه ما سجلتش دخولك";
     badge.classList.toggle("ok", ready);
     $("userChip").textContent = ready ? identityLabel() : "لسه ما سجلتش دخولك — املأ بطاقة الدخول من صفحة «حسابي»";
+    applyPagePermissions();
+    if(ready && !autoNavDone && currentPage === "account"){ autoNavDone = true; showPage(landingPage()); }
     var wz = $("wizardIdentity");
     if(ready){
       wz.classList.remove("missing");
@@ -4254,6 +4287,10 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     return info;
   }
   function renderProduction(){
+    var opSum = $("opCounterSummary");
+    if(opSum && identityReady() && currentUser.role === "مشغل"){
+      opSum.innerHTML = "إنت <b>" + esc(currentUser.name) + "</b> — مشغل خط <b>" + esc(currentUser.line) + "</b>. كل ساعة قول «العداد كذا» بالصوت أو اكتبه أو صوّر العداد، والتطبيق يحسب إنتاج الساعة وكفاءتها باسمك وعلى خطك بس.";
+    }
     var strip = $("prodIdStrip");
     if(!strip) return;
     var line = prodLine();
@@ -4787,6 +4824,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     bar.classList.toggle("show", now.getMinutes() < 10 && hourlyDismissedKey !== hourKeyOf(now) && !isTechRole(currentUser.role));
   }
   $("hourlyBarX").addEventListener("click", function(){ hourlyDismissedKey = hourKeyOf(new Date()); checkHourlyBar(); });
+  var opCounterBtn = $("opCounterBtn");
+  if(opCounterBtn) opCounterBtn.addEventListener("click", function(){ showPage("production"); });
   $("hourlyBarGo").addEventListener("click", function(){ hourlyDismissedKey = hourKeyOf(new Date()); checkHourlyBar(); showPage("production"); });
   setInterval(checkHourlyBar, 20000);
   checkHourlyBar();
