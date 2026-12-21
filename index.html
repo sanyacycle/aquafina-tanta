@@ -3954,7 +3954,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
         return '<div class="op-open"><div class="oo-title">عطل مفتوح على خطك دلوقتي: ' + esc(f.machine) + ' — ' + esc(f.title) + '</div>'
         + '<div class="oo-meta">بدأ الساعة ' + fmtTime(f.startedAt) + ' · واقف من ' + fmtDur(Date.now() - f.startedAt) + (f.needs ? ' · محتاج ' + esc(f.needs) : '') + (f.plannedStop ? ' · توقف مخطط (مرافق)' : '') + '</div>'
         + (f.voiceTranscript ? '<div class="oo-meta">اللي قلته: «' + esc(f.voiceTranscript) + '»</div>' : '')
-        + ''
+        + (f.comingTech ? '<div class="op-coming">' + RUN_SVG + '<span>' + esc(f.comingTech) + ' جاي لك دلوقتي</span></div>' : '')
         + '<button type="button" class="op-run-btn" data-op-run="' + f.id + '">اشتغلنا — سجّل الرجوع دلوقتي</button></div>';
       }).join("");
       area.querySelectorAll("[data-op-run]").forEach(function(b){
