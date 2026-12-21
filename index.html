@@ -860,7 +860,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       </button>
       <span class="chip"><span class="dot"></span> اللوحة شغالة</span>
       <span class="chip" id="userChip">لسه ما سجلتش دخولك — املأ بطاقة الدخول من صفحة «حسابي»</span>
-      <span class="chip" id="todayChip">عن يوم 15 ديسمبر</span>
+      <span class="chip" id="todayChip">عن يوم 19 ديسمبر</span>
       <span class="chip">الوردية: 8 صباحًا ← 8 صباحًا</span>
     </div>
   </div>
@@ -913,6 +913,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       <div class="btn-grid" id="idLineBtns"></div>
     </div>
     <div class="id-summary" id="idSummary">املأ الاسم والدور عشان أي تسجيل بعده يتنسب لك لوحده.</div>
+    <p class="id-hint"><b>محفوظ على الجهاز لحد ربط الشيت:</b> تسجيلاتك (أعطال وقراءات عداد) بتفضل محفوظة على الجهاز ده بعد قفل التطبيق وفتحه، ومش هتوصل للمديرين ولا الشيت غير لما الربط يخلص. وتبديل الدور هنا من غير باسورد ده حد النموذج التجريبي — في النسخة الحية كل واحد له حسابه.</p>
   </section>
 
   <!-- بوستر الشرح: صفحة المشغل «صوت بس» — إيه اللي فيها بالظبط والمشغل يتعامل معاها إزاي -->
@@ -1054,6 +1055,13 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       function fmt(x){return x.toLocaleString("en-US");}
       function render(d){
         var day=D[d];
+        var total=day.lines.reduce(function(a,L){return a+L.prod;},0);
+        var avg=day.lines.reduce(function(a,L){return a+L.net;},0)/day.lines.length;
+        var tc=document.getElementById("todayChip"); if(tc) tc.textContent="عن يوم "+d+" ديسمبر"+(d==="20"?" — مبدئي":"");
+        var kp=document.getElementById("kpiProd"); if(kp) kp.textContent=fmt(total);
+        var ke=document.getElementById("kpiEff"); if(ke) ke.innerHTML=avg.toFixed(1)+"<small>%</small>";
+        var lh=document.getElementById("linesDayHint"); if(lh) lh.textContent="الإنتاج والكفاءة عن يوم "+d+" ديسمبر"+(d==="20"?" — أرقام مبدئية لحد تأكيد المحضر النهائي":"")+" — الكفاءة دايمًا على السرعة المستهدفة (الحقيقية = سرعة السكيدول ÷ 0.90)، مهما كانت سرعة الفلر/النفخ الحالية";
+        if(window.__setAquafinaDay) window.__setAquafinaDay(d);
         document.getElementById("rdNote").innerHTML=day.note?'<div class="rd-note">'+day.note+'</div>':"";
         document.getElementById("rdGrid").innerHTML=day.lines.map(function(L){
           return '<div class="rd-card"><h3>'+L.n+'</h3><div class="rd-prod">'+fmt(L.prod)+'</div><div>الإنتاج والمحضر</div>'
@@ -1082,7 +1090,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   <div class="kpis" data-page="home" role="region" aria-label="ملخص اليوم">
     <div class="kpi">
       <div class="k-label" id="kpiProdLabel">إنتاج اليوم — الأربع خطوط</div>
-      <div class="k-val" id="kpiProd">104,200</div>
+      <div class="k-val" id="kpiProd">123,229</div>
       <div class="k-sub">كرتونة / زجاجة حسب الخط</div>
     </div>
     <div class="kpi">
@@ -1106,7 +1114,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   <section data-page="home" aria-labelledby="h-lines">
     <div class="sec-head">
       <h2 id="h-lines">حالة الخطوط</h2>
-      <span class="hint">الإنتاج والكفاءة عن يوم 15 ديسمبر — الكفاءة دايمًا على السرعة المستهدفة (الحقيقية = سرعة السكيدول ÷ 0.90)، مهما كانت سرعة الفلر/النفخ الحالية</span>
+      <span class="hint" id="linesDayHint">الإنتاج والكفاءة عن يوم 19 ديسمبر — الكفاءة دايمًا على السرعة المستهدفة (الحقيقية = سرعة السكيدول ÷ 0.90)، مهما كانت سرعة الفلر/النفخ الحالية</span>
     </div>
     <div class="lines" id="lineCards"></div>
   </section>
@@ -1438,7 +1446,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     </div>
     <div class="day-tabs" id="dayTabs">
       <button type="button" class="day-tab" data-day="14">يوم 14 ديسمبر</button>
-      <button type="button" class="day-tab sel" data-day="15">يوم 15 ديسمبر</button>
+      <button type="button" class="day-tab" data-day="15">يوم 15 ديسمبر</button>
+      <button type="button" class="day-tab sel" data-day="19">يوم 19 ديسمبر</button>
+      <button type="button" class="day-tab" data-day="20">يوم 20 ديسمبر</button>
     </div>
     <div class="sched-note-view" id="schedNoteView"></div>
     <div class="sched">
@@ -1505,7 +1515,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
 
       <div class="day-tabs" id="adminDayTabs">
         <button type="button" class="day-tab" data-day="14">يوم 14 ديسمبر</button>
-        <button type="button" class="day-tab sel" data-day="15">يوم 15 ديسمبر</button>
+        <button type="button" class="day-tab" data-day="15">يوم 15 ديسمبر</button>
+      <button type="button" class="day-tab sel" data-day="19">يوم 19 ديسمبر</button>
+      <button type="button" class="day-tab" data-day="20">يوم 20 ديسمبر</button>
       </div>
 
       <!-- رفع شيت السكيدول: اختيار ملف إكسل من الموبايل أو الكمبيوتر وقراءته داخل النموذج -->
@@ -1721,7 +1733,17 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         "6":{prod:11200, planned:150, util:0, note:"ضبط الجنزير واللقم على فوتوسيل القراءة وحلقة الكاتينة"},
         "8":{prod:21500, planned:240, util:0, note:"النفاخة جنريتور 12 وقفت 228 دقيقة مسجلة — أكبر مؤثر على اليوم"}
       }
-    }
+    },
+    "19": { label:"عن يوم 19 ديسمبر", rows:{
+        "4":{prod:50229, planned:240, util:0, eff:83.7, note:"دقرات قوالب النفخ أكبر مشكلة"},
+        "5":{prod:34000, planned:150, util:0, eff:88.2, note:"الباليتيزر أكبر مشكلة"},
+        "6":{prod:9000, planned:540, util:0, eff:75.0, note:"بدء بعد التعقيم وانخفاض الحموضة"},
+        "8":{prod:30000, planned:240, util:0, eff:81.4, note:"الليبل: فرق سرعة ونظافة وغراء وقطعية"} } },
+    "20": { label:"عن يوم 20 ديسمبر — مبدئي", rows:{
+        "4":{prod:19000, planned:420, util:0, eff:33.5, speed:3333, note:"1.5 لتر — أرقام مبدئية لحد تأكيد المحضر النهائي"},
+        "5":{prod:38000, planned:120, util:0, eff:96.0, note:"موتور طاولة الباليتيزر — أرقام مبدئية"},
+        "6":{prod:5200, planned:120, util:0, eff:29.5, note:"النفخ متوقف أغلب اليوم — أرقام مبدئية"},
+        "8":{prod:24000, planned:120, util:0, eff:59.0, note:"الليبل والفلر والنفخ — أرقام مبدئية"} } }
   };
 
   /* ماكينات كل خط — من شيت Machine Per Line اللي بعته محمد (الاسم العربي + الاسم الإنجليزي زي الشيت) */
@@ -1923,6 +1945,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     document.querySelectorAll("[data-page]").forEach(function(el){
       if(allowed.indexOf(el.getAttribute("data-page")) === -1) el.style.display = "none";
     });
+    if(typeof checkHourlyBar === "function") checkHourlyBar();
+    if(typeof hideProdNotify === "function" && (typeof isTechRole === "function") && isTechRole(currentUser.role)) hideProdNotify();
     try{
       if(identityReady()) localStorage.setItem("aquafinaIdentity", JSON.stringify(currentUser));
       else localStorage.removeItem("aquafinaIdentity");
@@ -2058,6 +2082,22 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       stopped:true, status:"received", comingTech:"هاني جابر", comingAt: NOW0 - 4*60000, rootCause:"", rootCauseBy:"", parts:[] }
   ];
   var nextId = 7;
+  /* حفظ على الجهاز لحد ربط الشيت: الأعطال وقراءات العداد وشات الإدارة بيفضلوا بعد إعادة الفتح */
+  var __savedState = null;
+  try{ __savedState = JSON.parse(localStorage.getItem("aquafinaStateV1") || "null"); }catch(e){}
+  if(__savedState && Array.isArray(__savedState.faults) && __savedState.faults.length){ faults = __savedState.faults; nextId = __savedState.nextId || (Math.max.apply(null, faults.map(function(f){return f.id||0;})) + 1); }
+  function persistState(){
+    try{
+      var cleanFaults = faults.map(function(f){ var c = {}; for(var k in f){ if(k === "photoUrl" && String(f[k]||"").indexOf("blob:") === 0) continue; c[k] = f[k]; } return c; });
+      var st = { faults: cleanFaults, nextId: nextId,
+        hourly: (typeof HOURLY !== "undefined" ? HOURLY : (__savedState && __savedState.hourly) || null),
+        prodNextId: (typeof prodNextId !== "undefined" ? prodNextId : null),
+        chat: (typeof CHAT_MSGS !== "undefined" ? CHAT_MSGS : (__savedState && __savedState.chat) || []),
+        audit: (typeof ADMIN_AUDIT !== "undefined" ? ADMIN_AUDIT : (__savedState && __savedState.audit) || []),
+        blocked: (typeof BLOCKED_READERS !== "undefined" ? BLOCKED_READERS : (__savedState && __savedState.blocked) || []) };
+      localStorage.setItem("aquafinaStateV1", JSON.stringify(st));
+    }catch(e){}
+  }
 
   /* ============ أدوات ============ */
   function $(id){ return document.getElementById(id); }
@@ -2376,7 +2416,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(a){ ev.preventDefault(); showPage("account"); }
   });
 
-  var currentDay = "15";
+  var currentDay = "19";
+  window.__setAquafinaDay = function(d){ if(DAYS[d] && currentDay !== d){ currentDay = d; renderLines(); } };
 
   /* ============ سرعات الفلر والنفخ الحالية ============ */
   var SPEEDS = {
@@ -2404,7 +2445,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var vis = visibleLines();
     vis.forEach(function(k){
       var L = LINES[k], r = day.rows[k];
-      var c = effOf(r.prod, r.planned, L.realSpeed, r.util);
+      var c = effOf(r.prod, r.planned, r.speed || L.realSpeed, r.util); if(r.eff) c.eff = r.eff;
       totalProd += r.prod; effSum += c.eff; planSum += r.planned + (r.util || 0);
       var st = c.eff>=80 ? "st-run" : (c.eff>=65 ? "st-slow" : "st-stop");
       var stTxt = c.eff>=80 ? "شغال كويس" : (c.eff>=65 ? "شغال — كفاءة أقل من المستهدف" : "محتاج متابعة");
@@ -2419,7 +2460,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         + '<span class="line-sup">'+L.sup+'</span></div>'
         + '<div class="line-stats">'
         + '<div><div class="s-label">إنتاج اليوم</div><div class="s-val">'+fmt(r.prod)+' <small style="font-size:11px;color:var(--ink3)">'+L.unit+'</small></div></div>'
-        + '<div><div class="s-label">السرعة المستهدفة (الحقيقية — أساس الكفاءة)</div><div class="s-val">'+fmt(L.realSpeed)+' / ساعة</div></div>'
+        + '<div><div class="s-label">السرعة المستهدفة (الحقيقية — أساس الكفاءة)</div><div class="s-val">'+fmt(r.speed || L.realSpeed)+' / ساعة</div></div>'
         + '<div><div class="s-label">الحالة</div><div class="s-val" style="font-size:14px">'+stTxt+'</div></div>'
         + '<div><div class="s-label">الكفاءة المعدلة</div><div class="s-val '+effClass(c.eff)+'">'+c.eff.toFixed(1)+'%</div></div>'
         + '<div><div class="s-label">سرعة الفلر الآن</div><div class="s-val '+spdCls(fPct)+'">'+spdVal(sp.filler, fPct)+'</div></div>'
@@ -2639,7 +2680,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
           + '</div>';
       }
       var comingBox = "";
-      if(isOpen){
+      if(isOpen && !f.comingTech){
         var myName = identityReady() ? currentUser.name : "";
         comingBox = '<div class="coming-box"><div class="cm-title">حد جاي يصلّح العطل ده؟</div>'
           + '<div class="cm-hint">الفني يدوس اسمه هنا — العطل هيتعلّم باسمه فورًا، والمشغل هيشوف شارة «' + '… جاي لك دلوقتي' + '» على العطل وعلى صفحة خطه، وبنفس الضغطة هيطلع نطق بالصوت: «فلان جاي لك دلوقتي».</div>'
@@ -2685,6 +2726,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         + '</article>';
     }).join("");
 
+    persistState();
     function findFault(id){ for(var j=0;j<faults.length;j++){ if(faults[j].id === id) return faults[j]; } return null; }
     document.querySelectorAll("[data-markplan]").forEach(function(btn){
       btn.addEventListener("click", function(){
@@ -3658,7 +3700,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       if(mins !== null && mins > 0) p.durationMins = mins;
     }
     /* الماكينة — مطابقة مع أسماء ماكينات الخطوط كلها (بالعربي زي ما المشغل بيقولها) */
-    var syn = [[/الفيلر/, "الفلر"], [/النفاخه|النفاخة/, "النفخ"], [/الاسترتش/, "ماكينه الاستريتش"], [/الكستر/, "ماكينه الكيستر"], [/الكيستر/, "ماكينه الكيستر"], [/البالتايزر|الباليتايزر/, "الباليتيزر"], [/الشيكمات|الهويفت/, "جهاز فحص الزجاج المليان"], [/السيليف|السليف/, "السيليف"], [/البري فور|البريفورم/, "البريفور فيدر"], [/الكاب فيدر|قادوس الكبسول/, "الكاب فيدر"]];
+    var syn = [[/فحص ال?ليبل|ليبل.*فحص/, "جهاز فحص الليبل"], [/التعبيه|التعبئه|التعبئة|ماكينه التعبيه|الغطا بيقع|الغطاء بيقع/, "الفلر"], [/الليبلر|الليبل/, (operatorLockedLine()==="6" ? "الليبل" : operatorLockedLine()==="4" ? "الليبل الخارجيه" : "الليبل القديمه")], [/الفيلر/, "الفلر"], [/النفاخه|النفاخة/, "النفخ"], [/الاسترتش/, "ماكينه الاستريتش"], [/الكستر/, "ماكينه الكيستر"], [/الكيستر/, "ماكينه الكيستر"], [/البالتايزر|الباليتايزر/, "الباليتيزر"], [/الشيكمات|الهويفت/, "جهاز فحص الزجاج المليان"], [/السيليف|السليف/, "السيليف"], [/البري فور|البريفورم/, "البريفور فيدر"], [/الكاب فيدر|قادوس الكبسول/, "الكاب فيدر"]];
     var tn = t;
     syn.forEach(function(s){ if(s[0].test(tn) && !p.machineName) p.machineName = s[1]; });
     if(!p.machineName){
@@ -3668,6 +3710,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       for(var mi=0; mi<allNames.length; mi++){
         var nm = voiceNorm(allNames[mi]);
         var short = nm.replace(/^ماكينه\s+/, "").replace(/^جهاز فحص\s+/, "");
+        if(nm.indexOf("فحص الليبل") !== -1 && t.indexOf("فحص") === -1) continue;
         if(t.indexOf(nm) !== -1 || (short.length >= 4 && t.indexOf(short) !== -1)){ p.machineName = allNames[mi]; break; }
       }
     }
@@ -4082,7 +4125,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
           renderOpChips();
         };
         rec.onerror = function(ev){
-          if(ev.error === "not-allowed" || ev.error === "service-not-allowed") opSetStatus("المتصفح رفض إذن الميكروفون للتعرف على الكلام — الصوت نفسه بيتسجل وبيتشغّل للمراجعة، والتسجيل اليدوي عند الصيانة هو البديل", false);
+          if(ev.error === "not-allowed" || ev.error === "service-not-allowed") opSetStatus("المتصفح منع الميكروفون — اسمح بيه من علامة القفل جنب اللينك عشان الكلام يتحول لنص، أو اكتب اللي حصل في الخانة", false);
         };
         rec.onend = function(){ if(opState.recording){ try{ rec.start(); }catch(e){} } };
         rec.start(); opState.recog = rec; recogStarted = true;
@@ -4286,9 +4329,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   function prodLine(){ return operatorLockedLine() || prodState.line || null; }
   function prodLast(line){ var a = HOURLY[line] || []; return a.length ? a[a.length-1] : null; }
   function prodHourLabel(ts){
-    /* قراءة رأس الساعة بتنتمي للساعة المنتهية مش اللي جاية:
-       قراءة الساعة 9:00 دي إنتاج الساعة 8–9، فالعنوان من رأس الساعة اللي قبلها لرأس الساعة دي */
-    var e = new Date(ts); e.setMinutes(0,0,0);
+    /* قراءة على رأس الساعة بالظبط (9:00) تنتمي للساعة المنتهية 8–9،
+       وقراءة أثناء الساعة (18:58) تنتمي لساعتها الحالية 18–19 مش اللي قبلها */
+    var d = new Date(ts), e = new Date(ts); e.setMinutes(0,0,0);
+    if(d.getMinutes() > 0 || d.getSeconds() > 0) e = new Date(e.getTime() + 3600000);
     var s = new Date(e.getTime() - 3600000);
     return "الساعة " + fmtTime(s.getTime()) + " – " + fmtTime(e.getTime());
   }
@@ -4299,12 +4343,12 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   function prodCalcInfo(){
     var line = prodLine();
-    var raw = $("prodReading").value.trim();
-    var reading = raw === "" ? null : +raw;
+    var raw = $("prodReading").value.trim().replace(/[٠-٩]/g,function(d){return "٠١٢٣٤٥٦٧٨٩".indexOf(d);}).replace(/[,،\s]/g,"");
+    var reading = raw === "" ? null : Math.round(+raw); /* الرقم المدخل يتحفظ زي ما هو بالظبط */
     var info = { line:line, reading:reading, last: line ? prodLast(line) : null, hourly:null, expected:null, eff:null, diff:null, blocked:false, isBase:false, isReset:false, elapsedMin:null };
     if(!line || reading === null || isNaN(reading) || reading < 0) return info;
     if(!info.last){ info.isBase = true; return info; }
-    info.elapsedMin = Math.max(1, Math.round((Date.now() - info.last.at) / 60000));
+    info.elapsedMin = Math.max(1, Math.round((Date.now() - info.last.at) / 60000)); info.partial = info.elapsedMin < 45;
     info.expected = LINES[line].realSpeed * (info.elapsedMin / 60);
     if(reading < info.last.reading){
       if(prodState.resetConfirmed){ info.isReset = true; info.hourly = reading; }
@@ -4313,13 +4357,14 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       info.hourly = reading - info.last.reading;
     }
     info.diff = info.hourly - info.expected;
-    info.eff = info.expected > 0 ? (info.hourly / info.expected * 100) : 0;
+    info.eff = info.elapsedMin < 10 ? null : (info.expected > 0 ? (info.hourly / info.expected * 100) : 0);
     return info;
   }
   function renderProduction(){
+    persistState();
     var opSum = $("opCounterSummary");
     if(opSum && identityReady() && currentUser.role === "مشغل"){
-      opSum.innerHTML = "إنت <b>" + esc(currentUser.name) + "</b> — مشغل خط <b>" + esc(currentUser.line) + "</b>. كل ساعة قول «العداد كذا» بالصوت أو اكتبه أو صوّر العداد، والتطبيق يحسب إنتاج الساعة وكفاءتها باسمك وعلى خطك بس.";
+      opSum.innerHTML = "إنت: <b>" + esc(currentUser.name) + "</b> — مشغل خط <b>" + esc(currentUser.line) + "</b>. كل ساعة قول «العداد كذا» بالصوت أو اكتبه أو صوّر العداد، والتطبيق يحسب إنتاج الساعة وكفاءتها باسمك وعلى خطك بس.";
     }
     var strip = $("prodIdStrip");
     if(!strip) return;
@@ -4386,7 +4431,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       calc.innerHTML = 'إنتاج الساعة دي: <span class="big">' + fmt(info.hourly) + ' ' + LINES[line].unit + '</span>'
         + (info.isReset ? ' (بعد reset — اتحسب من الصفر)' : ' = العداد ' + fmt(info.reading) + ' − القراءة اللي قبلها ' + fmt(info.last.reading))
         + '<br>المفروض عن فترة ' + info.elapsedMin + ' دقيقة على السرعة الحقيقية (' + fmt(LINES[line].realSpeed) + '/ساعة): <b>' + fmt(info.expected) + '</b>'
-        + ' · كفاءة الساعة: <b>' + info.eff.toFixed(1) + '%</b>'
+        + ' · كفاءة الساعة: <b>' + (info.eff === null ? '— (فترة قصيرة جدًا)' : info.eff.toFixed(1) + '%') + '</b>'
+        + (info.partial ? '<br><b>فترة جزئية (' + info.elapsedMin + ' دقيقة بس):</b> الكفاءة تقريبية ومش بتتقارن بساعة كاملة.' : '')
+        + (info.eff !== null && info.eff > 130 ? '<br><b>تنبيه:</b> الكفاءة فوق 130% — راجع رقم العداد قبل الحفظ، غالبًا فيه رقم غلط أو قراءة قبلها ناقصة.' : '')
         + (good
           ? '<br>زيادة عن المفروض: <b>+' + fmt(info.diff) + '</b> — الساعة دي فوق المستهدف.'
           : '<br>عجز عن المفروض: <b>' + fmt(info.diff) + '</b> — الساعة دي تحت المستهدف، وسبب الانخفاض تقدر تختاره من الأعطال اللي تحت (اختياري).');
@@ -4445,7 +4492,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         + badge + '</div>'
         + '<div>' + (e.hourlyProd === null || e.hourlyProd === undefined
             ? '<span class="pe-prod">العداد: ' + fmt(e.reading) + '</span> <span style="font-weight:700;color:var(--ink2)">— نقطة البداية، الإنتاج بيتحسب من القراءة الجاية</span>'
-            : '<span class="pe-prod">إنتاج الساعة: ' + fmt(e.hourlyProd) + ' ' + LINES[e.line].unit + '</span> <span style="font-weight:800;color:var(--ink2)">· العداد وصل ' + fmt(e.reading) + (e.prevReading !== null && e.prevReading !== undefined && !e.reset ? ' (كان ' + fmt(e.prevReading) + ')' : '') + ' · المفروض ' + fmt(e.expected) + ' · كفاءة الساعة ' + e.eff.toFixed(1) + '%</span>') + '</div>'
+            : '<span class="pe-prod">إنتاج الساعة: ' + fmt(e.hourlyProd) + ' ' + LINES[e.line].unit + '</span> <span style="font-weight:800;color:var(--ink2)">· العداد وصل ' + fmt(e.reading) + (e.prevReading !== null && e.prevReading !== undefined && !e.reset ? ' (كان ' + fmt(e.prevReading) + ')' : '') + ' · المفروض ' + fmt(e.expected) + ' · كفاءة الساعة ' + (e.eff === null || e.eff === undefined ? '—' : e.eff.toFixed(1) + '%') + '</span>') + '</div>'
         + (e.reason ? '<div class="f-desc">سبب الانخفاض: ' + esc(e.reason) + '</div>' : '')
         + '<div class="pe-meta">اتسجلت الساعة ' + fmtTime(e.at) + ' · بواسطة ' + esc(e.by || "—") + (e.photoUrl ? ' · معاها صورة العداد كإثبات' : ' · من غير صورة (الصورة اختيارية)') + '</div>'
         + (e.photoUrl ? '<img class="prod-photo-thumb" src="' + e.photoUrl + '" alt="صورة العداد كإثبات لقراءة الساعة ' + esc(e.hourLabel) + '" />' : '')
@@ -4455,7 +4502,12 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   /* صوت العداد: «العداد 12300» — الرقم بيتلقط ويتكتب في الخانة، والمشغل يراجعه ويصحّحه قبل الحفظ */
   function parseCounterText(text){
-    var t = spokenNumsToDigits(text || "");
+    var raw = String(text || "").replace(/[٠-٩]/g,function(d){return "٠١٢٣٤٥٦٧٨٩".indexOf(d);}).replace(/[,،]/g,"");
+    var dm = raw.match(/عداد\s*(\d{2,})/) || raw.match(/(\d{3,})/);
+    if(dm) return +dm[1];
+    var t = spokenNumsToDigits(raw);
+    var km = t.match(/(\d{1,3})\s*(الف|الاف|ألف)/);
+    if(km){ var rest = t.slice(t.indexOf(km[0]) + km[0].length).match(/(\d{1,3})/); return (+km[1]) * 1000 + (rest ? +rest[1] : 0); }
     var m = t.match(/عداد\s*(\d{2,})/) || t.match(/(\d{3,})/);
     return m ? +m[1] : null;
   }
@@ -4482,7 +4534,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         if(n !== null){ $("prodReading").value = n; renderProduction(); }
       };
       rec.onerror = function(ev){
-        if(ev.error === "not-allowed" || ev.error === "service-not-allowed") prodSetVoiceStatus("المتصفح رفض إذن الميكروفون — اكتب قراءة العداد في الخانة بإيدك");
+        if(ev.error === "not-allowed" || ev.error === "service-not-allowed") prodSetVoiceStatus("المتصفح منع الميكروفون — اسمح بالميكروفون من علامة القفل جنب اللينك، أو اكتب قراءة العداد في الخانة بإيدك");
       };
       rec.onend = function(){ if(prodState.recording){ try{ rec.start(); }catch(e){} } };
       rec.start(); prodState.recog = rec; prodState.recording = true;
@@ -4599,7 +4651,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var bn = $("prodNotify"); if(!bn) return false;
     $("prodNotifyTitle").textContent = "إنتاج الساعة — خط " + entry.line + " (" + LINES[entry.line].sup + ")";
     $("prodNotifyText").textContent = "أنتجت الساعة دي " + fmt(entry.hourlyProd) + " " + LINES[entry.line].unit
-      + " · كفاءة الساعة " + entry.eff.toFixed(1) + "%"
+      + " · كفاءة الساعة " + (entry.eff === null || entry.eff === undefined ? "—" : entry.eff.toFixed(1) + "%")
       + (entry.diff >= 0 ? " · زيادة +" + fmt(entry.diff) + " عن المفروض" : " · عجز " + fmt(entry.diff) + " عن المفروض");
     bn.classList.remove("show"); void bn.offsetWidth; bn.classList.add("show");
     if(prodNotifyTimer) clearTimeout(prodNotifyTimer);
@@ -4671,10 +4723,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     for(var i = 0; i < sh.def.hours; i++){
       var e = byIdx[i];
       if(e){
-        var cls = e.eff >= 95 ? "good" : (e.eff >= 80 ? "mid" : "low");
+        var cls = (e.eff === null || e.eff === undefined) ? "mid" : (e.eff >= 95 ? "good" : (e.eff >= 80 ? "mid" : "low"));
         slots += '<div class="ss-slot ' + cls + '"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + '</div>'
           + '<div class="ss-val">' + fmt(e.hourlyProd) + '<small>' + LINES[line].unit + '</small></div>'
-          + '<div class="ss-eff">كفاءة ' + e.eff.toFixed(1) + '%</div></div>';
+          + '<div class="ss-eff">كفاءة ' + (e.eff === null || e.eff === undefined ? '—' : e.eff.toFixed(1) + '%') + '</div></div>';
       } else {
         slots += '<div class="ss-slot empty"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + '</div><div class="ss-val">لسه</div><div class="ss-eff">ما اتسجلتش</div></div>';
       }
@@ -4747,6 +4799,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     return { type:type, person:person, line:line, text:raw };
   }
   function renderChatLog(){
+    persistState();
     var el = $("chatLog"); if(!el) return;
     el.innerHTML = CHAT_MSGS.map(function(m){
       return '<div class="chat-msg ' + (m.who === "me" ? "me" : "bot") + '"><div class="cm-who">' + esc(m.whoLabel) + '</div>' + m.html + '</div>';
@@ -4852,12 +4905,12 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var bar = $("hourlyBar");
     if(!bar) return;
     var now = new Date();
-    bar.classList.toggle("show", now.getMinutes() < 10 && hourlyDismissedKey !== hourKeyOf(now) && !isTechRole(currentUser.role));
+    bar.classList.toggle("show", identityReady() && allowedPages().indexOf("production") !== -1 && !isTechRole(currentUser.role) && now.getMinutes() < 10 && hourlyDismissedKey !== hourKeyOf(now));
   }
   $("hourlyBarX").addEventListener("click", function(){ hourlyDismissedKey = hourKeyOf(new Date()); checkHourlyBar(); });
   var opCounterBtn = $("opCounterBtn");
   if(opCounterBtn) opCounterBtn.addEventListener("click", function(){ showPage("production"); });
-  $("hourlyBarGo").addEventListener("click", function(){ hourlyDismissedKey = hourKeyOf(new Date()); checkHourlyBar(); showPage("production"); });
+  $("hourlyBarGo").addEventListener("click", function(){ hourlyDismissedKey = hourKeyOf(new Date()); checkHourlyBar(); if(allowedPages().indexOf("production") !== -1 && !isTechRole(currentUser.role)) showPage("production"); });
   setInterval(checkHourlyBar, 20000);
   checkHourlyBar();
 
@@ -4956,6 +5009,14 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       else currentUser = { name:"", role:"", line:"" };
     }
   }catch(e){}
+  if(__savedState){
+    if(__savedState.hourly) HOURLY = __savedState.hourly;
+    if(__savedState.prodNextId) prodNextId = __savedState.prodNextId;
+    if(Array.isArray(__savedState.chat)) CHAT_MSGS = __savedState.chat;
+    if(Array.isArray(__savedState.audit)) ADMIN_AUDIT = __savedState.audit;
+    if(Array.isArray(__savedState.blocked)) BLOCKED_READERS = __savedState.blocked;
+    if(CHAT_MSGS.length) chatGreeted = true;
+  }
   renderIdentity();
   initAlarmCenter();
   renderOpPage();
