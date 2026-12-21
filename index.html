@@ -410,6 +410,12 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     padding:1px 8px;line-height:1.5;font-variant-numeric:tabular-nums;
   }
   .page-nav button.sel .nav-badge{background:#fff;color:var(--bad)}
+  /* قفل الصفحات من أول لحظة: قبل ما الجافاسكريبت يشتغل مفيش غير صفحة حسابي،
+     والمشغل عمره ما يشوف غير صفحاته (صوت بس + إنتاج الساعة + حسابي) مهما حصل بعد أي تسجيل */
+  body:not(.pages-ready) #pageNav [data-nav]:not([data-nav="account"]),
+  body:not(.pages-ready) [data-page]:not([data-page="account"]){display:none !important}
+  body.role-operator #pageNav [data-nav]:not([data-nav="voice"]):not([data-nav="production"]):not([data-nav="account"]),
+  body.role-operator [data-page]:not([data-page="voice"]):not([data-page="production"]):not([data-page="account"]){display:none !important}
   .page-title{
     display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:16px 2px 0;
   }
@@ -836,6 +842,10 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
 </style>
 </head>
 <body>
+<script>
+/* قبل رسم أي حاجة: لو آخر دخول كان مشغل، اقفل الصفحات على صفحاته من أول لحظة */
+try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_id&&_id.role==="مشغل"&&_id.name&&_id.line) document.body.classList.add("role-operator"); }catch(e){}
+</script>
 
 <header class="brand">
   <div class="brand-in">
@@ -1905,9 +1915,24 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
   function landingPage(){ return identityReady() ? (ROLE_LANDING[currentUser.role] || "account") : "account"; }
   function applyPagePermissions(){
     var allowed = allowedPages();
+    document.body.classList.toggle("role-operator", identityReady() && currentUser.role === "مشغل");
     document.querySelectorAll("#pageNav [data-nav]").forEach(function(b){
       b.style.display = allowed.indexOf(b.getAttribute("data-nav")) !== -1 ? "" : "none";
     });
+    /* الأقسام نفسها مقفولة مش الشريط بس: أي قسم مش من صفحات الدور يفضل مخفي دايمًا */
+    document.querySelectorAll("[data-page]").forEach(function(el){
+      if(allowed.indexOf(el.getAttribute("data-page")) === -1) el.style.display = "none";
+    });
+    try{
+      if(identityReady()) localStorage.setItem("aquafinaIdentity", JSON.stringify(currentUser));
+      else localStorage.removeItem("aquafinaIdentity");
+    }catch(e){}
+  }
+  /* إعادة فرض قفل الدور بعد أي تسجيل/حفظ/رجوع — المشغل يفضل على صفحاته بس */
+  function enforceRoleLock(){
+    applyPagePermissions();
+    if(allowedPages().indexOf(currentPage) === -1) showPage(landingPage());
+    else showPage(currentPage, true);
   }
   function canMarkPlanned(){
     return PLANNED_ROLES.indexOf(currentUser.role) !== -1;
@@ -2325,7 +2350,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
      المشغل جوه كل صفحة بيشوف خطه بس زي ما هو، وباقي الأدوار بتشوف الكل — بس صفحة صفحة */
   var currentPage = "account";
   var autoNavDone = false;
-  function showPage(p){
+  function showPage(p, keepScroll){
+    document.body.classList.add("pages-ready");
     if(allowedPages().indexOf(p) === -1) p = landingPage();
     applyPagePermissions();
     currentPage = p;
@@ -2339,7 +2365,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     });
     if(p === "adminchat" && typeof renderAdminChat === "function") renderAdminChat();
     if(typeof renderShiftStrips === "function") renderShiftStrips();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if(!keepScroll) window.scrollTo({ top: 0, behavior: "smooth" });
   }
   document.querySelectorAll("#pageNav [data-nav]").forEach(function(b){
     b.addEventListener("click", function(){ showPage(b.getAttribute("data-nav")); });
@@ -3362,6 +3388,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     badge.classList.toggle("ok", ready);
     $("userChip").textContent = ready ? identityLabel() : "لسه ما سجلتش دخولك — املأ بطاقة الدخول من صفحة «حسابي»";
     applyPagePermissions();
+    if(!ready) autoNavDone = false;
+    if(allowedPages().indexOf(currentPage) === -1) showPage(landingPage());
     if(ready && !autoNavDone && currentPage === "account"){ autoNavDone = true; showPage(landingPage()); }
     var wz = $("wizardIdentity");
     if(ready){
@@ -4145,6 +4173,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     opState.lastClosedId = f.id;
     clearOpVoice();
     renderBoard(); renderOpPage();
+    enforceRoleLock();
   }
   $("opMicBtn").addEventListener("click", function(){ opState.recording ? stopOpRec() : startOpRec(); });
   $("opTranscriptEdit").addEventListener("input", function(){
@@ -4241,6 +4270,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
       : "اتسجلت بداية العطل بالصوت — خط " + line + " · " + machineName + (nf.needs ? " · محتاج " + nf.needs + " واتعلّم للصيانة" : "") + " — لما يرجع قول «اشتغلنا» أو دوس زرارها");
     clearOpVoice();
     renderBoard(); renderOpPage();
+    enforceRoleLock();
   });
 
   /* ============ إنتاج الساعة — قراءة العداد التراكمية ============
@@ -4524,6 +4554,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
     $("prodPhotoStatus").textContent = "الصورة إثبات بس — مش بتغني عن كتابة الرقم، والتسجيل بيتم من غيرها عادي";
     var td = $("prodTranscript"); td.textContent = "اللي هتقوله هيظهر هنا…"; td.classList.add("empty");
     renderProduction();
+    enforceRoleLock();
     if(entry.hourlyProd === null){
       toast("اتسجلت قراءة بداية الوردية على خط " + line + ": العداد " + fmt(entry.reading) + " — إنتاج الساعة الجاية هيتحسب من الفرق عنها");
     } else if(!showProdNotify(entry)){
@@ -4917,6 +4948,14 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
   })();
 
   /* ============ بدء ============ */
+  try{
+    var savedId = JSON.parse(localStorage.getItem("aquafinaIdentity") || "null");
+    if(savedId && savedId.name && ROLES.indexOf(savedId.role) !== -1){
+      currentUser = { name: savedId.name, role: savedId.role, line: savedId.line || "" };
+      if(identityReady()) $("userName").value = currentUser.name;
+      else currentUser = { name:"", role:"", line:"" };
+    }
+  }catch(e){}
   renderIdentity();
   initAlarmCenter();
   renderOpPage();
@@ -4927,7 +4966,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
   renderKindBtns(); renderUtilityBtns(); renderLineBtns(); renderMachineBtns(); renderFaultBtns(); syncWizard();
   renderSched(); renderSchedView(); renderSchedNoteView();
   /* البداية على صفحة «حسابي» — أول حاجة تتعمل هي بطاقة الدخول، وبعد ما تكتمل بنتنقل لصفحة تسجيل العطل */
-  showPage("account");
+  showPage(identityReady() ? landingPage() : "account");
+  if(identityReady()) syncIdentity();
 })();
 </script>
 <script>
