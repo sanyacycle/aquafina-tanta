@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-23-6" />
+<meta name="app-version" content="2026-12-23-7" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-23-6";
+(function(){var V="2026-12-23-7";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1105,6 +1105,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       </div>
 
       <button type="button" class="prod-submit" id="prodSubmitBtn" disabled>سجّل العداد</button>
+      <div id="prodSavedConfirm" role="status" style="display:none;margin-top:12px;background:#e7f7ec;border:2px solid #1d9d55;color:#0b5a2e;border-radius:14px;padding:14px;font-weight:900;font-size:17px;line-height:1.7"></div>
     </div>
 
     <div id="shiftStripProd"></div>
@@ -1846,16 +1847,27 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     nextId = Math.max(__savedState.nextId || 0, 2000, (Math.max.apply(null, faults.map(function(f){return f.id||0;})) + 1));
   }
   function persistState(){
-    try{
-      var cleanFaults = faults.map(function(f){ var c = {}; for(var k in f){ if(k === "photoUrl" && String(f[k]||"").indexOf("blob:") === 0) continue; c[k] = f[k]; } return c; });
-      var st = { faults: cleanFaults, nextId: nextId,
-        hourly: (typeof HOURLY !== "undefined" ? HOURLY : (__savedState && __savedState.hourly) || null),
-        prodNextId: (typeof prodNextId !== "undefined" ? prodNextId : null),
-        chat: (typeof CHAT_MSGS !== "undefined" ? CHAT_MSGS : (__savedState && __savedState.chat) || []),
-        audit: (typeof ADMIN_AUDIT !== "undefined" ? ADMIN_AUDIT : (__savedState && __savedState.audit) || []),
-        blocked: (typeof BLOCKED_READERS !== "undefined" ? BLOCKED_READERS : (__savedState && __savedState.blocked) || []) };
-      localStorage.setItem("aquafinaStateV1", JSON.stringify(st));
-    }catch(e){}
+    function cleanEntry(e){ var c={}; for(var k in e){ if(k==="photoUrl" && /^(blob:|data:)/.test(String(e[k]||""))) continue; c[k]=e[k]; } return c; }
+    function build(minimal){
+      var st={ faults:(faults||[]).map(cleanEntry), nextId:nextId,
+        hourly:null, prodNextId:(typeof prodNextId!=="undefined"?prodNextId:null),
+        chat:minimal?[]:((typeof CHAT_MSGS!=="undefined"?CHAT_MSGS:(__savedState&&__savedState.chat)||[])),
+        audit:minimal?[]:((typeof ADMIN_AUDIT!=="undefined"?ADMIN_AUDIT:(__savedState&&__savedState.audit)||[])),
+        blocked:(typeof BLOCKED_READERS!=="undefined"?BLOCKED_READERS:(__savedState&&__savedState.blocked)||[]) };
+      var h=(typeof HOURLY!=="undefined"?HOURLY:(__savedState&&__savedState.hourly)||null);
+      if(h){ st.hourly={}; Object.keys(h).forEach(function(k){ st.hourly[k]=(h[k]||[]).map(cleanEntry); }); }
+      return st;
+    }
+    try{ localStorage.setItem("aquafinaStateV1",JSON.stringify(build(false))); return true; }
+    catch(e){
+      try{ localStorage.setItem("aquafinaStateV1",JSON.stringify(build(true))); return true; }
+      catch(e2){ return false; }
+    }
+  }
+  function persistedHasCounter(line,id){
+    try{ var st=JSON.parse(localStorage.getItem("aquafinaStateV1")||"null");
+      return !!(st&&st.hourly&&st.hourly[line]&&st.hourly[line].some(function(e){return e.id===id;}));
+    }catch(e){ return false; }
   }
 
   /* ============ ربط الشيت التجريبي المنفصل (Apps Script) ============
@@ -4309,7 +4321,31 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   var prodNextId = 1;
   var prodState = { line:(function(){ try{ var v=localStorage.getItem("aquafinaProdLine"); return ["4","5","6","8"].indexOf(v)!==-1?v:null; }catch(e){ return null; } })(), photoUrl:"", resetConfirmed:false, reasonFault:"", recording:false, recog:null, finalText:"", text:"" };
   function prodLine(){ return operatorLockedLine() || prodState.line || null; }
-  function prodLast(line){ var a = HOURLY[line] || []; return a.length ? a[a.length-1] : null; }
+  function normalizeHourly(){
+    ["4","5","6","8"].forEach(function(k){
+      var seen={}, out=[];
+      (HOURLY[k]||[]).slice().sort(function(a,b){return (a.at||0)-(b.at||0);}).forEach(function(e){
+        var key=e.serverId||(e.id+"|"+e.at+"|"+e.reading);
+        if(seen[key]) return; seen[key]=1; e.line=k; out.push(e);
+      });
+      HOURLY[k]=out;
+    });
+  }
+  function prodLast(line){ normalizeHourly(); var a = HOURLY[line] || []; return a.length ? a[a.length-1] : null; }
+  function hourEndOf(ts){ var d=new Date(ts); d.setMinutes(0,0,0); if(ts>d.getTime()) d.setTime(d.getTime()+3600000); return d.getTime(); }
+  function showSavedConfirm(entry,savedOk){
+    var box=$("prodSavedConfirm"); if(!box||!entry) return;
+    var he=hourEndOf(entry.at);
+    box.style.display="block";
+    box.style.background=savedOk===false?"#fdecec":"#e7f7ec";
+    box.style.borderColor=savedOk===false?"#d33":"#1d9d55";
+    box.style.color=savedOk===false?"#7a1010":"#0b5a2e";
+    box.innerHTML=(savedOk===false?"⚠️ القراءة لسه ما اتحفظتش على الجهاز — ما تقفلش التطبيق وجرّب تاني<br>":"✓ اتسجلت واتحفظت<br>")
+      +"خط "+esc(entry.line)+" · الساعة "+fmtTime(he-3600000)+" – "+fmtTime(he)
+      +"<br>العداد: "+fmt(entry.reading)
+      +(entry.hourlyProd===null||entry.hourlyProd===undefined?" · دي قراءة بداية — الإنتاج يتحسب من القراءة الجاية":" · إنتاج الساعة: "+fmt(entry.hourlyProd)+" "+LINES[entry.line].unit)
+      +"<br>"+(entry.syncStatus==="اتسجل في الشيت"?"وصلت الشيت ✓":"على الجهاز — هتوصل الشيت لما رمز الشيت يتحط/الاتصال يرجع");
+  }
   function prodHourLabel(ts){
     /* قراءة على رأس الساعة بالظبط (9:00) تنتمي للساعة المنتهية 8–9،
        وقراءة أثناء الساعة (18:58) تنتمي لساعتها الحالية 18–19 مش اللي قبلها */
@@ -4372,6 +4408,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         });
       });
     }
+    if(line && HOURLY[line] && HOURLY[line].length){ var __lastE=prodLast(line); showSavedConfirm(__lastE,persistedHasCounter(line,__lastE.id)); }
+    else { var __cb=$("prodSavedConfirm"); if(__cb) __cb.style.display="none"; }
     /* إحصائيات الخط */
     var statsEl = $("prodStats");
     if(!line){
@@ -4577,7 +4615,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       diff: info.isBase ? null : info.diff,
       reset: !!info.isReset, reason: reason
     };
-    HOURLY[line].push(entry); syncCounter(entry);
+    HOURLY[line].push(entry); normalizeHourly();
+    var __savedOk=persistState() && persistedHasCounter(line,entry.id);
+    syncCounter(entry); persistState();
+    showSavedConfirm(entry,__savedOk);
     /* تصفير النموذج لقراءة الساعة الجاية */
     $("prodReading").value = "";
     $("prodReasonNote").value = "";
@@ -4683,33 +4724,34 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var sh = shiftAt(Date.now());
     var end = sh.start + sh.def.hours * 3600000;
     var byIdx = {};
-    /* قراءة رأس الساعة بتنتمي للساعة المنتهية: كل قراءة محسوبة إنتاجها هو فرقها
-       عن القراءة اللي قبلها، فخانتها في الشريط بتتحدد من بداية فترتها (وقت القراءة
-       اللي قبلها) مش من وقت تسجيلها. كده قراءة 9:00 تبقى الساعة الأولى (8–9)،
-       وقراءة نهاية الوردية نفسها (15:00 أو 22:00 أو 8:00) بتتحط في آخر خانة
-       ومش بتضيع عند حد الوردية */
-    var prevAt = null;
+    /* خانة القراءة من نهاية ساعتها: قراءة 20:00 أو 20:xx = ساعة 20–21،
+       وقراءة البداية (من غير إنتاج محسوب) بتظهر في خانتها برقم العداد
+       بدل ما الشريط يقول «ما اتسجلتش» وهي مسجلة فعلًا */
+    normalizeHourly();
     (HOURLY[line] || []).forEach(function(e){
-      var intervalStart = prevAt;
-      prevAt = e.at;
-      if(e.hourlyProd === null || e.hourlyProd === undefined) return;
-      var istart = (intervalStart === null || intervalStart === undefined) ? (e.at - 3600000) : intervalStart;
-      if(e.at <= sh.start || istart >= end) return;
-      var idx = Math.floor((istart - sh.start) / 3600000);
-      if(idx < 0) idx = 0;
-      if(idx >= sh.def.hours) idx = sh.def.hours - 1;
-      byIdx[idx] = e;
+      var he = hourEndOf(e.at);
+      if(he <= sh.start || he > end) return;
+      var idx = Math.floor((he - 1 - sh.start) / 3600000);
+      if(idx < 0 || idx >= sh.def.hours) return;
+      var cur = byIdx[idx];
+      if(!cur || (cur.hourlyProd===null||cur.hourlyProd===undefined) || e.at >= cur.at) byIdx[idx] = e;
     });
     var tot = 0, totE = 0, cnt = 0;
-    Object.keys(byIdx).forEach(function(k){ tot += byIdx[k].hourlyProd; totE += byIdx[k].expected || 0; cnt++; });
+    Object.keys(byIdx).forEach(function(k){ cnt++; if(byIdx[k].hourlyProd!==null&&byIdx[k].hourlyProd!==undefined){ tot += byIdx[k].hourlyProd; totE += byIdx[k].expected || 0; } });
     var slots = "";
     for(var i = 0; i < sh.def.hours; i++){
       var e = byIdx[i];
       if(e){
         var cls = (e.eff === null || e.eff === undefined) ? "mid" : (e.eff >= 95 ? "good" : (e.eff >= 80 ? "mid" : "low"));
-        slots += '<div class="ss-slot ' + cls + '"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + '</div>'
-          + '<div class="ss-val">' + fmt(e.hourlyProd) + '<small>' + LINES[line].unit + '</small></div>'
-          + '<div class="ss-eff">كفاءة ' + (e.eff === null || e.eff === undefined ? '—' : e.eff.toFixed(1) + '%') + '</div></div>';
+        if(e.hourlyProd===null||e.hourlyProd===undefined){
+          slots += '<div class="ss-slot mid"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + '</div>'
+            + '<div class="ss-val">' + fmt(e.reading) + '<small>قراءة العداد</small></div>'
+            + '<div class="ss-eff">اتسجلت ✓ بداية</div></div>';
+        } else {
+          slots += '<div class="ss-slot ' + cls + '"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + '</div>'
+            + '<div class="ss-val">' + fmt(e.hourlyProd) + '<small>' + LINES[line].unit + '</small></div>'
+            + '<div class="ss-eff">كفاءة ' + (e.eff === null || e.eff === undefined ? '—' : e.eff.toFixed(1) + '%') + '</div></div>';
+        }
       } else {
         slots += '<div class="ss-slot empty"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + '</div><div class="ss-val">لسه</div><div class="ss-eff">ما اتسجلتش</div></div>';
       }
@@ -4717,7 +4759,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     return '<div class="shift-strip"><div class="ss-head"><span class="ss-title">شريط الوردية ' + sh.def.name + ' — خط ' + line + ' (' + LINES[line].sup + ')</span>'
       + '<span class="ss-total">إجمالي الوردية لحد دلوقتي: <b>' + fmt(tot) + ' ' + LINES[line].unit + '</b>'
       + (totE ? ' · كفاءة الوردية المرجحة: <b>' + (tot / totE * 100).toFixed(1) + '%</b>' : '')
-      + ' · اتسجلت ' + cnt + ' من ' + sh.def.hours + ' ساعة</span></div>'
+      + ' · اتسجلت ' + cnt + ' قراءة في الوردية</span></div>'
       + '<div class="ss-slots">' + slots + '</div></div>';
   }
   function renderShiftStrips(){
@@ -4993,7 +5035,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     }
   }catch(e){}
   if(__savedState){
-    if(__savedState.hourly) HOURLY = __savedState.hourly;
+    if(__savedState.hourly){ HOURLY = __savedState.hourly; ["4","5","6","8"].forEach(function(k){ if(!Array.isArray(HOURLY[k])) HOURLY[k]=[]; }); normalizeHourly(); }
     if(__savedState.prodNextId) prodNextId = __savedState.prodNextId;
     if(Array.isArray(__savedState.chat)) CHAT_MSGS = __savedState.chat;
     if(Array.isArray(__savedState.audit)) ADMIN_AUDIT = __savedState.audit;
