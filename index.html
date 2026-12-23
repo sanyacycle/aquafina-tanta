@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-23-11" />
+<meta name="app-version" content="2026-12-23-12" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-23-11";
+(function(){var V="2026-12-23-12";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -852,6 +852,18 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
   .page-nav button{min-height:52px}
   #secHelp .help-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0;line-height:1.9;font-weight:600}
   #secHelp h3{margin:0 0 6px}
+
+  /* محمد: مفيش كتابة شرح بره أيقونة التعليمات — أزرار وأرقام بس */
+  section:not([data-page="help"]) .hint,
+  section:not([data-page="help"]) .voice-note,
+  section:not([data-page="help"]) .note-box,
+  section:not([data-page="help"]) .install-note,
+  section:not([data-page="help"]) .id-hint,
+  section:not([data-page="help"]) .ac-sub,
+  section:not([data-page="help"]) .plan-lock-note,
+  section:not([data-page="help"]) .util-note{display:none !important}
+  #alarmCenter{display:none}
+  #alarmCenter.open{display:block}
 </style>
 </head>
 <body>
@@ -1042,7 +1054,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       <img id="opPhotoPreview" alt="" style="display:none" />
       <span id="opPhotoStatus" style="display:none"></span>
       <h3 style="margin:22px 0 4px;font-size:20px;font-weight:900">مش عايز تتكلم؟ دوس على الماكينة اللي واقفة</h3>
-      <div style="font-weight:700;color:var(--ink2);margin-bottom:10px">دي ماكينات خطك إنت بس</div>
+      
       <div id="opMachineGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div>
       <div id="opFaultPanel"></div>
       <button type="button" id="opCounterBtn" style="width:100%;margin-top:22px;padding:18px;font:inherit;font-size:19px;font-weight:900;border:0;border-radius:14px;background:var(--blue);color:#fff">سجّل قراءة العداد</button>
@@ -1315,7 +1327,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   <section data-page="board" aria-labelledby="h-board">
     <div class="sec-head">
       <img class="head-logo" src="data:," data-fill="logo" alt="" aria-hidden="true" width="34" height="34" />
-      <h2 id="h-board">الأعطال المفتوحة الآن</h2>
+      <h2 id="h-board">الأعطال المفتوحة الآن</h2><button type="button" id="alarmCenterBtn" style="padding:10px 16px;border-radius:12px;font:inherit;font-weight:900">🔔 مركز الألارم</button>
       <span class="hint">دي الأعطال المفتوحة حاليًا بس، اللي المشغلين مسجلينها دلوقتي. العطل بيختفي من هنا أول ما يتسجل «تم التشغيل»، والتاريخ الكامل في الشيت.</span>
     </div>
     <input type="search" class="search-box" id="boardSearch" placeholder="ابحث برقم SAP أو Work Order أو اسم قطعة غيار أو ماكينة…" aria-label="بحث في الأعطال وقطع الغيار" />
@@ -4208,7 +4220,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var strip = $("opIdStrip");
     if(!strip) return;
     if(identityReady()){
-      strip.innerHTML = '<span class="lk-tag">من بطاقة دخولك</span> خطك: <b>خط ' + esc(currentUser.line || "—") + '</b> · اسمك: <b>' + esc(currentUser.name) + '</b> — بيتسجلوا لوحدهم على أي عطل، مش محتاج تقولهم ولا تكتبهم';
+      strip.innerHTML = '<b>' + esc(currentUser.name) + '</b> · <b>خط ' + esc(currentUser.line || "—") + '</b>';
     } else {
       strip.innerHTML = '<span class="lk-tag">لسه ما سجلتش دخولك</span> <a href="#secIdentity" style="color:var(--blue-deep);font-weight:900">املأ بطاقة الدخول من صفحة «حسابي»</a> مرة واحدة — بعدها خطك واسمك بييجوا لوحدهم ومش هتقولهم في أي تسجيل';
     }
@@ -4535,9 +4547,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(!strip) return;
     var line = prodLine();
     if(identityReady() && currentUser.line){
-      strip.innerHTML = '<span class="lk-tag">من بطاقة دخولك</span> خطك: <b>خط ' + esc(currentUser.line) + '</b> · اسمك: <b>' + esc(currentUser.name) + '</b> — قراءات العداد بتتسجل على خطك بس واسمك بيتحفظ لوحده';
+      strip.innerHTML = '<b>' + esc(currentUser.name) + '</b> · <b>خط ' + esc(currentUser.line) + '</b>';
     } else if(identityReady()){
-      strip.innerHTML = '<span class="lk-tag">من بطاقة دخولك</span> <b>' + esc(currentUser.name) + '</b> — ' + esc(currentUser.role) + ' · اختر الخط اللي هتسجل قراءته تحت';
+      strip.innerHTML = '<b>' + esc(currentUser.name) + '</b> · ' + esc(currentUser.role);
     } else {
       strip.innerHTML = '<span class="lk-tag">لسه ما سجلتش دخولك</span> <a href="#secIdentity" style="color:var(--blue-deep);font-weight:900">املأ بطاقة الدخول من صفحة «حسابي»</a> — المشغل بيسجل قراءة خطه بس، واسمه بيتحفظ لوحده على كل قراءة';
     }
@@ -5324,5 +5336,5 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
 })();
 </script>
-</body>
+<script>document.addEventListener("click",function(e){if(e.target&&e.target.id==="alarmCenterBtn"){var c=document.getElementById("alarmCenter");if(c)c.classList.toggle("open");}});</script></body>
 </html>
