@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-23-9" />
+<meta name="app-version" content="2026-12-23-10" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-23-9";
+(function(){var V="2026-12-23-10";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -421,8 +421,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
      والمشغل عمره ما يشوف غير صفحاته (صوت بس + إنتاج الساعة + حسابي) مهما حصل بعد أي تسجيل */
   body:not(.pages-ready) #pageNav [data-nav]:not([data-nav="account"]),
   body:not(.pages-ready) [data-page]:not([data-page="account"]){display:none !important}
-  body.role-operator #pageNav [data-nav]:not([data-nav="voice"]):not([data-nav="production"]):not([data-nav="shift1"]):not([data-nav="shift2"]):not([data-nav="daily"]):not([data-nav="account"]),
-  body.role-operator [data-page]:not([data-page="voice"]):not([data-page="production"]):not([data-page="shift1"]):not([data-page="shift2"]):not([data-page="daily"]):not([data-page="account"]){display:none !important}
+  body.role-operator #pageNav [data-nav]:not([data-nav="voice"]):not([data-nav="production"]):not([data-nav="shift1"]):not([data-nav="shift2"]):not([data-nav="daily"]):not([data-nav="yesterday"]):not([data-nav="account"]),
+  body.role-operator [data-page]:not([data-page="voice"]):not([data-page="production"]):not([data-page="shift1"]):not([data-page="shift2"]):not([data-page="daily"]):not([data-page="yesterday"]):not([data-page="account"]){display:none !important}
   .page-title{
     display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:16px 2px 0;
   }
@@ -893,6 +893,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     <button type="button" data-nav="shift1">الوردية الأولى</button>
     <button type="button" data-nav="shift2">الوردية الثانية</button>
     <button type="button" data-nav="daily">إنتاج اليوم</button>
+    <button type="button" data-nav="yesterday">اليوم اللي قبله</button>
     <button type="button" data-nav="register">تسجيل عطل</button>
     <button type="button" data-nav="board">الأعطال المفتوحة<span class="nav-badge" id="navOpenBadge" style="display:none"></span><span class="nav-badge nav-alarm-badge" id="navAlarmBadge" style="display:none"></span></button>
     <button type="button" data-nav="schedule">السكيدول</button>
@@ -1155,6 +1156,16 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     <div class="sec-head"><h2 id="h-daily">إنتاج اليوم</h2></div>
     <div id="dailyBox"></div>
   </section>
+  <section data-page="yesterday" aria-labelledby="h-yesterday">
+    <div class="sec-head"><h2 id="h-yesterday">اليوم اللي قبله</h2></div>
+    <div class="btn-grid" id="ydayBtns" style="margin-bottom:12px">
+      <button type="button" class="pick" data-yday="shift1">الوردية الأولى</button>
+      <button type="button" class="pick" data-yday="shift2">الوردية الثانية</button>
+      <button type="button" class="pick" data-yday="shift3">الوردية الثالثة</button>
+      <button type="button" class="pick sel" data-yday="day">اليوم كله</button>
+    </div>
+    <div id="yesterdayBox"></div>
+  </section>
 
   <section aria-labelledby="h-reg" id="secReg" data-page="register">
     <div class="sec-head">
@@ -1281,6 +1292,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
             <span class="vol-val" id="alarmVolVal">80%</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+            <button type="button" class="btn-small" id="alarmNotifyBtn">فعّل تنبيهات الموبايل</button>
             <button type="button" class="btn-small" id="alarmTestBtn">جرّب الألارم دلوقتي</button>
             <button type="button" class="btn-small ghosty" id="alarmAckAllBtn">تعليم الكل «اتشاف»</button>
           </div>
@@ -1723,16 +1735,16 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   var PLANNED_ROLES = ["مهندس إنتاج","مدير إنتاج"];
   /* كل واحد يفتح على صفحته بس: المشغل صفحته وخطه واسمه، وكل دور يشوف صفحاته المسموحة بس */
   var ROLE_PAGES = {
-    "مشغل": ["voice","production","shift1","shift2","daily","account"],
-    "مهندس إنتاج": ["home","production","shift1","shift2","daily","register","board","schedule","account","help"],
-    "مهندس صيانة": ["home","production","shift1","shift2","daily","register","board","schedule","account","help"],
-    "مدير إنتاج": ["home","production","shift1","shift2","daily","register","board","schedule","account","admin","adminchat","help"],
-    "مدير صيانة": ["home","production","shift1","shift2","daily","register","board","schedule","account","help"],
-    "مدير مصنع": ["home","production","shift1","shift2","daily","register","board","schedule","account","admin","adminchat","help"],
-    "مدير P&S": ["home","production","shift1","shift2","daily","board","schedule","account","help"],
+    "مشغل": ["voice","production","shift1","shift2","daily","yesterday","account"],
+    "مهندس إنتاج": ["home","production","shift1","shift2","daily","yesterday","register","board","schedule","account","help"],
+    "مهندس صيانة": ["home","production","shift1","shift2","daily","yesterday","register","board","schedule","account","help"],
+    "مدير إنتاج": ["home","production","shift1","shift2","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
+    "مدير صيانة": ["home","production","shift1","shift2","daily","yesterday","register","board","schedule","account","help"],
+    "مدير مصنع": ["home","production","shift1","shift2","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
+    "مدير P&S": ["home","production","shift1","shift2","daily","yesterday","board","schedule","account","help"],
     "فني صيانة كهربية": ["board","register","account"],
     "فني صيانة ميكانيكية": ["board","register","account"],
-    "مدخل بيانات": ["production","shift1","shift2","daily","register","board","account"]
+    "مدخل بيانات": ["production","shift1","shift2","daily","yesterday","register","board","account"]
   };
   var ROLE_LANDING = {"مشغل":"voice","مهندس إنتاج":"home","مهندس صيانة":"home","مدير إنتاج":"home","مدير صيانة":"home","مدير مصنع":"home","مدير P&S":"home","فني صيانة كهربية":"board","فني صيانة ميكانيكية":"board","مدخل بيانات":"production"};
   function allowedPages(){ return identityReady() ? (ROLE_PAGES[currentUser.role] || ["account"]) : ["account"]; }
@@ -1999,15 +2011,46 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       var changed = false;
       if(res[0] && Array.isArray(res[0].items)){
         res[0].items.slice().reverse().forEach(function(it){
-          if(!it.id || faults.some(function(f){ return f.serverId === it.id; })) return;
-          faults.unshift({ id:nextId++, serverId:it.id, syncStatus:"اتسجل في الشيت",
-            line:String(it.line||"").replace("Line ",""), machine:it.machine, title:it.fault,
-            desc:"من الشيت التجريبي", startedBy:it.loggedBy, startedAt:Date.parse(it.stoppedAt) || Date.now(),
-            returnedBy:it.open ? null : it.fixedBy, returnedAt:it.restartedAt ? Date.parse(it.restartedAt) : null,
-            stopped:true, status:it.open ? "received" : "done", plannedStop:it.stopType === "مخطط",
-            comingTech:it.comingBy || "", fixedBy:it.fixedBy || "", needs:it.needed || "", rootCause:"", parts:[] });
-          changed = true;
-          if(sheetPulledOnce && it.open && typeof triggerAlarm === "function") triggerAlarm("new", faults[0]);
+          if(!it.id) return;
+          var recent = function(ts){ return ts && (Date.now() - ts) < 86400000; };
+          var stoppedTs = Date.parse(it.stoppedAt) || Date.now();
+          var restartedTs = it.restartedAt ? Date.parse(it.restartedAt) : null;
+          var ex = null;
+          faults.forEach(function(f){ if(f.serverId === it.id) ex = f; });
+          if(!ex){
+            ex = { id:nextId++, serverId:it.id, syncStatus:"اتسجل في الشيت",
+              line:String(it.line||"").replace("Line ",""), machine:it.machine, title:it.fault,
+              desc:"من الشيت التجريبي", startedBy:it.loggedBy, startedAt:stoppedTs,
+              returnedBy:it.open ? null : it.fixedBy, returnedAt:restartedTs,
+              stopped:true, status:it.open ? "received" : "done", plannedStop:it.stopType === "مخطط",
+              comingTech:it.comingBy || "", fixedBy:it.fixedBy || "", needs:it.needed || "", rootCause:"", parts:[] };
+            faults.unshift(ex);
+            changed = true;
+            if(it.open){
+              if(!alarmSeen[alarmSeenKey("new", it.id)] && recent(stoppedTs) && typeof triggerAlarm === "function") triggerAlarm("new", ex);
+              else markAlarmSeen("new", it.id);
+            } else {
+              markAlarmSeen("new", it.id);
+              if(!alarmSeen[alarmSeenKey("done", it.id)] && recent(restartedTs) && typeof triggerAlarm === "function") triggerAlarm("done", ex);
+              else markAlarmSeen("done", it.id);
+            }
+            return;
+          }
+          /* عطل موجود أصلًا: حدّث حالته — «اشتغلنا» من جهاز تاني لازم توصل وتطلع تنبيه */
+          var wasDone = ex.status === "done";
+          var nowDone = !it.open;
+          ex.machine = it.machine || ex.machine; ex.title = it.fault || ex.title;
+          ex.comingTech = it.comingBy || ex.comingTech || ""; ex.needs = it.needed || ex.needs || "";
+          if(nowDone && !wasDone){
+            ex.status = "done"; ex.returnedAt = restartedTs || Date.now();
+            ex.returnedBy = it.fixedBy || ex.returnedBy; ex.fixedBy = it.fixedBy || ex.fixedBy || "";
+            ex.syncStatus = "اتسجل في الشيت"; changed = true;
+            if(!alarmSeen[alarmSeenKey("done", it.id)] && typeof triggerAlarm === "function") triggerAlarm("done", ex);
+            else markAlarmSeen("done", it.id);
+          } else if(!nowDone && wasDone){
+            ex.status = "received"; ex.returnedAt = null; ex.returnedBy = null; changed = true;
+            if(typeof triggerAlarm === "function") triggerAlarm("new", ex);
+          }
         });
       }
       sheetPulledOnce = true;
@@ -2045,8 +2088,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       try{ localStorage.removeItem(SYNC_TOKEN_KEY); }catch(e){}
       renderSyncStatus("اتمسح الرمز من الجهاز — التسجيلات هتفضل pending لحد ما تحط رمز.");
     });
-    window.addEventListener("online", function(){ flushSyncQueue(); });
-    setInterval(function(){ if(syncQueue().length) flushSyncQueue(); pullFromSheet(); }, 60000);
+    window.addEventListener("online", function(){ flushSyncQueue().then(pullFromSheet); });
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden) pullFromSheet(); });
+    window.addEventListener("focus", function(){ pullFromSheet(); });
+    setInterval(function(){ if(syncQueue().length) flushSyncQueue(); pullFromSheet(); }, 15000);
     renderSyncStatus();
     if(sheetToken()) flushSyncQueue().then(pullFromSheet);
   }
@@ -2120,12 +2165,47 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   var alarmSettings = { on:true, sound:"buzzer", volume:0.8 };
   var alarmLog = [];
   var alarmNextId = 1;
+  var alarmSeen = {};
+  try{
+    var _as = JSON.parse(localStorage.getItem("aquafinaAlarmV1") || "null");
+    if(_as){ if(_as.settings) alarmSettings = _as.settings; if(Array.isArray(_as.log)) alarmLog = _as.log.slice(0,30);
+      if(_as.nextId) alarmNextId = _as.nextId; if(_as.seen) alarmSeen = _as.seen; }
+  }catch(e){}
+  function saveAlarmState(){
+    try{ localStorage.setItem("aquafinaAlarmV1", JSON.stringify({ settings:alarmSettings, log:alarmLog.slice(0,30), nextId:alarmNextId, seen:alarmSeen })); }catch(e){}
+  }
+  function alarmSeenKey(kind, serverId){ return serverId ? (kind + ":" + serverId) : ""; }
+  function markAlarmSeen(kind, serverId){ var k = alarmSeenKey(kind, serverId); if(k && !alarmSeen[k]){ alarmSeen[k] = Date.now(); saveAlarmState(); } }
+  /* تنبيه متصفح/موبايل والتطبيق مفتوح أو في الخلفية — مش Push والموبايل مقفول */
+  var swReg = null;
+  if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").then(function(r){ swReg = r; }).catch(function(){}); }
+  function browserNotify(kind, f){
+    try{ if(navigator.vibrate) navigator.vibrate(kind === "done" ? [200,100,200] : [400,150,400,150,600]); }catch(e){}
+    if(!("Notification" in window) || Notification.permission !== "granted") return false;
+    var title = kind === "done" ? "اشتغلنا — خط " + f.line : "عطل جديد — خط " + f.line;
+    var opts = { body:(f.machine || "") + " — " + (f.title || ""), tag:"aquafina-" + (f.serverId || f.id || Date.now()) + "-" + kind, renotify:true };
+    try{
+      if(swReg && swReg.showNotification){ swReg.showNotification(title, opts); return true; }
+      if(navigator.serviceWorker && navigator.serviceWorker.ready){
+        navigator.serviceWorker.ready.then(function(r){ swReg = r; r.showNotification(title, opts); }).catch(function(){ try{ new Notification(title, opts); }catch(e){} });
+        return true;
+      }
+      new Notification(title, opts); return true;
+    }catch(e){ return false; }
+  }
+  function refreshNotifyBtn(){
+    var b = $("alarmNotifyBtn"); if(!b) return;
+    if(!("Notification" in window)) b.textContent = "تنبيهات الموبايل مش مدعومة هنا";
+    else if(Notification.permission === "granted") b.textContent = "تنبيهات الموبايل شغالة ✓";
+    else if(Notification.permission === "denied") b.textContent = "التنبيهات مرفوضة من المتصفح";
+    else b.textContent = "فعّل تنبيهات الموبايل";
+  }
   var alarmCurrent = null; /* {logId, kind, fault} */
   var alarmRepeatTimer = null;
   var alarmRepeatCount = 0;
   var audioCtx = null;
   function alarmReceives(){
-    if(!currentUser.role) return true; /* لسه ما اختارش دور — في النموذج بنوريه الألارم عشان يجربه */
+    if(!identityReady()) return false;
     return ALARM_ROLES.indexOf(currentUser.role) !== -1;
   }
   function ensureAudio(){
@@ -2260,6 +2340,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       alarmLog.forEach(function(a){ if(a.id === alarmCurrent.logId) a.ack = true; });
     }
     hideAlarmBanner();
+    saveAlarmState();
     renderAlarmLog();
   }
   /* نقطة الدخول الوحيدة للألارم — كل طرق التسجيل والإغلاق بتناديها */
@@ -2270,21 +2351,39 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var entry = { id: alarmNextId++, kind: kind, faultId: f.id || null, text: text, at: Date.now(), ack: !receives, heard: false, forRole: currentUser.role || "" };
     alarmLog.unshift(entry);
     if(!alarmSettings.on || !receives){
+      saveAlarmState();
       renderAlarmLog();
       return;
     }
+    markAlarmSeen(kind, f.serverId);
     entry.heard = playAlarmSound(kind);
     speakArabic(alarmSpeakText(kind, f));
+    browserNotify(kind, f);
     showAlarmBanner(kind, f, entry);
     startAlarmRepeat(kind);
+    saveAlarmState();
     renderAlarmLog();
   }
   function initAlarmCenter(){
     renderAlarmRecipients();
     renderAlarmLog();
+    refreshNotifyBtn();
+    document.querySelectorAll("[data-alarm-on]").forEach(function(x){ x.classList.toggle("sel", (x.getAttribute("data-alarm-on") === "1") === !!alarmSettings.on); });
+    document.querySelectorAll("[data-alarm-sound]").forEach(function(x){ x.classList.toggle("sel", x.getAttribute("data-alarm-sound") === alarmSettings.sound); });
+    var _vol0 = $("alarmVolume"); if(_vol0){ _vol0.value = Math.round((alarmSettings.volume || 0.8) * 100); $("alarmVolVal").textContent = _vol0.value + "%"; }
+    var notifyBtn = $("alarmNotifyBtn");
+    if(notifyBtn) notifyBtn.addEventListener("click", function(){
+      ensureAudio();
+      if(!("Notification" in window)){ toast("المتصفح ده مش بيدعم تنبيهات الموبايل — البانر والصوت شغالين والتطبيق مفتوح"); return; }
+      Notification.requestPermission().then(function(perm){
+        refreshNotifyBtn();
+        toast(perm === "granted" ? "تنبيهات الموبايل اتفعّلت ✓" : "التنبيهات ما اتفعّلتش — اسمح بيها من إعدادات المتصفح");
+        if(perm === "granted") browserNotify("new", { line:"8", machine:"أكوافينا طنطا", title:"التنبيهات شغالة ✓" });
+      }).catch(function(){ refreshNotifyBtn(); });
+    });
     document.querySelectorAll("[data-alarm-on]").forEach(function(b){
       b.addEventListener("click", function(){
-        alarmSettings.on = b.getAttribute("data-alarm-on") === "1";
+        alarmSettings.on = b.getAttribute("data-alarm-on") === "1"; saveAlarmState();
         document.querySelectorAll("[data-alarm-on]").forEach(function(x){ x.classList.toggle("sel", x === b); });
         if(!alarmSettings.on) hideAlarmBanner();
         toast(alarmSettings.on ? "الألارم شغال — أي عطل جديد أو «اشتغلنا» هيطلع بانر وصوت" : "الألارم مقفول — التنبيهات هتتسجل في السجل بس من غير بانر ولا صوت");
@@ -2292,7 +2391,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     });
     document.querySelectorAll("[data-alarm-sound]").forEach(function(b){
       b.addEventListener("click", function(){
-        alarmSettings.sound = b.getAttribute("data-alarm-sound");
+        alarmSettings.sound = b.getAttribute("data-alarm-sound"); saveAlarmState();
         document.querySelectorAll("[data-alarm-sound]").forEach(function(x){ x.classList.toggle("sel", x === b); });
         if(alarmSettings.sound !== "voice") playAlarmSound("new");
         else speakArabic("ده صوت التنبيه بالنطق بس");
@@ -2300,7 +2399,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     });
     var vol = $("alarmVolume");
     if(vol) vol.addEventListener("input", function(){
-      alarmSettings.volume = (+vol.value || 0) / 100;
+      alarmSettings.volume = (+vol.value || 0) / 100; saveAlarmState();
       $("alarmVolVal").textContent = vol.value + "%";
     });
     var testBtn = $("alarmTestBtn");
@@ -2311,6 +2410,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var ackAll = $("alarmAckAllBtn");
     if(ackAll) ackAll.addEventListener("click", function(){
       alarmLog.forEach(function(a){ a.ack = true; });
+      saveAlarmState();
       hideAlarmBanner();
       renderAlarmLog();
       toast("اتعلّمت كل التنبيهات «اتشاف»");
@@ -4793,13 +4893,16 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   /* صفحات الوردية الأولى/الثانية وإنتاج اليوم — أرقام وأعطال بس، من غير شرح.
      المشغل خطه بس، المديرين والمهندسين كل الخطوط، والفنيون مش عندهم الصفحات دي */
-  function shiftWindow(defIdx){
-    var def = SHIFT_DEFS[defIdx], now = new Date(), start = new Date(now);
-    start.setHours(def.startHour,0,0,0);
-    if(now.getTime() < start.getTime()) start.setDate(start.getDate()-1);
-    return { def:def, start:start.getTime(), end:start.getTime()+def.hours*3600000 };
+  function shiftWindow(defIdx){ return shiftWindowFor("today", defIdx); }
+  /* ورديات يوم التشغيل (08:00–08:00): الأولى 08–15، الثانية 15–22، الثالثة 22–08 */
+  function shiftWindowFor(dayKey, defIdx){
+    var def = SHIFT_DEFS[defIdx], base = dayPeriod(dayKey).from;
+    var offsetH = defIdx === 0 ? 0 : (defIdx === 1 ? 7 : 14);
+    var start = base + offsetH*3600000;
+    return { def:def, start:start, end:start + def.hours*3600000 };
   }
-  function windowCardHTML(line, from, to, showHours){
+  var ydayView = "day";
+  function windowCardHTML(line, from, to, showHours, totalLabel){
     var prod = 0, has = false;
     normalizeHourly();
     (HOURLY[line]||[]).forEach(function(e){
@@ -4829,6 +4932,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       + '<h3 style="margin:0 0 6px">خط ' + line + ' (' + LINES[line].sup + ')</h3>'
       + '<div style="font-size:30px;font-weight:900">' + (has ? fmt(prod) : "—") + ' <small style="font-size:14px">' + LINES[line].unit + '</small></div>'
       + hourRows
+      + '<div style="display:flex;justify-content:space-between;border-top:2px solid var(--line);margin-top:10px;padding-top:8px;font-size:18px;font-weight:900"><span>' + (totalLabel || "الإجمالي") + '</span><b>' + (has ? fmt(prod) : "—") + ' ' + LINES[line].unit + '</b></div>'
       + '<div style="font-weight:800;margin-top:8px">أعطال: ' + fl.length + ' · مفتوحة: ' + open + '</div>'
       + (items ? '<ul style="margin:10px 0 0;padding-inline-start:18px;font-weight:700">' + items + '</ul>' : '')
       + '</article>';
@@ -4838,15 +4942,31 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var grid = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px';
     [["shift1Box",0],["shift2Box",1]].forEach(function(pair){
       var box = $(pair[0]); if(!box) return;
-      var w = shiftWindow(pair[1]);
-      box.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, w.start, w.end, true); }).join("") + '</div>';
+      var w = shiftWindowFor("today", pair[1]);
+      box.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, w.start, w.end, true, "إجمالي الوردية"); }).join("") + '</div>';
     });
     var dbox = $("dailyBox");
     if(dbox){
       var per = dayPeriod("today");
-      dbox.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, per.from, per.to); }).join("") + '</div>';
+      dbox.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, per.from, per.to, true, "إجمالي اليوم"); }).join("") + '</div>';
+    }
+    var ybox = $("yesterdayBox");
+    if(ybox){
+      document.querySelectorAll("[data-yday]").forEach(function(b){ b.classList.toggle("sel", b.getAttribute("data-yday") === ydayView); });
+      if(ydayView === "day"){
+        var yp = dayPeriod("yesterday");
+        ybox.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, yp.from, yp.to, true, "إجمالي اليوم اللي قبله"); }).join("") + '</div>';
+      } else {
+        var idx = ydayView === "shift1" ? 0 : (ydayView === "shift2" ? 1 : 2);
+        var yw = shiftWindowFor("yesterday", idx);
+        ybox.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, yw.start, yw.end, true, "إجمالي الوردية"); }).join("") + '</div>';
+      }
     }
   }
+  document.addEventListener("click", function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest("[data-yday]") : null;
+    if(b){ ydayView = b.getAttribute("data-yday"); renderShiftPages(); }
+  });
   function renderShiftStrips(){
     renderShiftPages();
     var prodBox = $("shiftStripProd");
