@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-23-8" />
+<meta name="app-version" content="2026-12-23-9" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-23-8";
+(function(){var V="2026-12-23-9";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -4771,17 +4771,18 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       var e = byIdx[i];
       if(e){
         var cls = (e.eff === null || e.eff === undefined) ? "mid" : (e.eff >= 95 ? "good" : (e.eff >= 80 ? "mid" : "low"));
+        var slotLabel = 'الساعة ' + HOUR_ORDINALS[i] + ' · قراءة ' + fmtTime(sh.start + (i+1)*3600000);
         if(e.hourlyProd===null||e.hourlyProd===undefined){
-          slots += '<div class="ss-slot mid"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + '</div>'
+          slots += '<div class="ss-slot mid"><div class="ss-hour">' + slotLabel + '</div>'
             + '<div class="ss-val">' + fmt(e.reading) + '<small>قراءة العداد</small></div>'
             + '<div class="ss-eff">اتسجلت ✓ بداية</div></div>';
         } else {
-          slots += '<div class="ss-slot ' + cls + '"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + '</div>'
+          slots += '<div class="ss-slot ' + cls + '"><div class="ss-hour">' + slotLabel + '</div>'
             + '<div class="ss-val">' + fmt(e.hourlyProd) + '<small>' + LINES[line].unit + '</small></div>'
             + '<div class="ss-eff">كفاءة ' + (e.eff === null || e.eff === undefined ? '—' : e.eff.toFixed(1) + '%') + '</div></div>';
         }
       } else {
-        slots += '<div class="ss-slot empty"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + '</div><div class="ss-val">لسه</div><div class="ss-eff">ما اتسجلتش</div></div>';
+        slots += '<div class="ss-slot empty"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + ' · قراءة ' + fmtTime(sh.start + (i+1)*3600000) + '</div><div class="ss-val">لسه</div><div class="ss-eff">ما اتسجلتش</div></div>';
       }
     }
     return '<div class="shift-strip"><div class="ss-head"><span class="ss-title\">شريط الوردية ' + sh.def.name + (sh.ended ? ' (انتهت — سماح التسجيل)' : '') + ' — خط ' + line + ' (' + LINES[line].sup + ')</span>'
@@ -4798,13 +4799,23 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(now.getTime() < start.getTime()) start.setDate(start.getDate()-1);
     return { def:def, start:start.getTime(), end:start.getTime()+def.hours*3600000 };
   }
-  function windowCardHTML(line, from, to){
+  function windowCardHTML(line, from, to, showHours){
     var prod = 0, has = false;
     normalizeHourly();
     (HOURLY[line]||[]).forEach(function(e){
       var he = hourEndOf(e.at);
       if(he > from && he <= to && e.hourlyProd !== null && e.hourlyProd !== undefined){ prod += +e.hourlyProd || 0; has = true; }
     });
+    var hourRows = "";
+    if(showHours){
+      var byHe = {};
+      (HOURLY[line]||[]).forEach(function(e){ var he2 = hourEndOf(e.at); if(he2 > from && he2 <= to) byHe[he2] = e; });
+      for(var hh = from + 3600000; hh <= to; hh += 3600000){
+        var ee = byHe[hh];
+        hourRows += '<div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;font-weight:800"><span>قراءة ' + fmtTime(hh) + '</span><b>'
+          + (!ee ? "—" : (ee.hourlyProd === null || ee.hourlyProd === undefined ? fmt(ee.reading) + " بداية" : fmt(ee.hourlyProd))) + '</b></div>';
+      }
+    }
     var fl = faults.filter(function(f){ return f.line === line && f.startedAt >= from && f.startedAt < to; })
       .slice().sort(function(a,b){ return a.startedAt-b.startedAt; });
     var open = fl.filter(function(f){ return f.status !== "done"; }).length;
@@ -4817,7 +4828,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     return '<article class="rd-card" style="background:var(--surface);border:1px solid var(--line);border-top:5px solid #0b7fab;border-radius:14px;padding:14px">'
       + '<h3 style="margin:0 0 6px">خط ' + line + ' (' + LINES[line].sup + ')</h3>'
       + '<div style="font-size:30px;font-weight:900">' + (has ? fmt(prod) : "—") + ' <small style="font-size:14px">' + LINES[line].unit + '</small></div>'
-      + '<div style="font-weight:800">أعطال: ' + fl.length + ' · مفتوحة: ' + open + '</div>'
+      + hourRows
+      + '<div style="font-weight:800;margin-top:8px">أعطال: ' + fl.length + ' · مفتوحة: ' + open + '</div>'
       + (items ? '<ul style="margin:10px 0 0;padding-inline-start:18px;font-weight:700">' + items + '</ul>' : '')
       + '</article>';
   }
@@ -4827,7 +4839,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     [["shift1Box",0],["shift2Box",1]].forEach(function(pair){
       var box = $(pair[0]); if(!box) return;
       var w = shiftWindow(pair[1]);
-      box.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, w.start, w.end); }).join("") + '</div>';
+      box.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, w.start, w.end, true); }).join("") + '</div>';
     });
     var dbox = $("dailyBox");
     if(dbox){
