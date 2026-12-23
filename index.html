@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-23-10" />
+<meta name="app-version" content="2026-12-23-11" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-23-10";
+(function(){var V="2026-12-23-11";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1154,6 +1154,12 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   </section>
   <section data-page="daily" aria-labelledby="h-daily">
     <div class="sec-head"><h2 id="h-daily">إنتاج اليوم</h2></div>
+    <div class="btn-grid" id="tdayBtns" style="margin-bottom:12px">
+      <button type="button" class="pick" data-tday="shift1">الوردية الأولى</button>
+      <button type="button" class="pick" data-tday="shift2">الوردية الثانية</button>
+      <button type="button" class="pick" data-tday="shift3">الوردية الثالثة</button>
+      <button type="button" class="pick sel" data-tday="day">اليوم كله</button>
+    </div>
     <div id="dailyBox"></div>
   </section>
   <section data-page="yesterday" aria-labelledby="h-yesterday">
@@ -1882,7 +1888,21 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         chat:minimal?[]:((typeof CHAT_MSGS!=="undefined"?CHAT_MSGS:(__savedState&&__savedState.chat)||[])),
         audit:minimal?[]:((typeof ADMIN_AUDIT!=="undefined"?ADMIN_AUDIT:(__savedState&&__savedState.audit)||[])),
         blocked:(typeof BLOCKED_READERS!=="undefined"?BLOCKED_READERS:(__savedState&&__savedState.blocked)||[]) };
-      var h=(typeof HOURLY!=="undefined"?HOURLY:(__savedState&&__savedState.hourly)||null);
+      var h=(typeof HOURLY!=="undefined"&&HOURLY?HOURLY:null);
+      var savedH=(__savedState&&__savedState.hourly)||null;
+      if(h && savedH){
+        /* دمج: قراءة محفوظة مش في الذاكرة ما تتمسحش أبدًا بحفظ لاحق */
+        var merged={};
+        ["4","5","6","8"].forEach(function(k){
+          var seen={}, arr=[];
+          (savedH[k]||[]).concat(h[k]||[]).forEach(function(e){
+            var key=e.serverId||(e.id+"|"+e.at+"|"+e.reading);
+            if(seen[key]) return; seen[key]=1; arr.push(e);
+          });
+          merged[k]=arr.sort(function(a,b){return (a.at||0)-(b.at||0);});
+        });
+        h=merged;
+      } else if(!h){ h=savedH; }
       if(h){ st.hourly={}; Object.keys(h).forEach(function(k){ st.hourly[k]=(h[k]||[]).map(cleanEntry); }); }
       return st;
     }
@@ -4434,6 +4454,11 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
      عن نفس الفترة، والعجز/الزيادة بيبانوا فورًا قبل الحفظ، والقراءة بتتصحح في الخانة قبل الحفظ.
      قراءة أقل من اللي قبلها ممنوعة إلا بتأكيد reset صريح (العداد اتصفّر/اتغيّر) */
   var HOURLY = { "4":[], "5":[], "6":[], "8":[] };
+  /* استرجاع فوري: أي حفظ قبل الاسترجاع كان ممكن يكتب فوق القراءات المحفوظة بفاضي */
+  if(typeof __savedState !== "undefined" && __savedState && __savedState.hourly){
+    HOURLY = __savedState.hourly;
+    ["4","5","6","8"].forEach(function(k){ if(!Array.isArray(HOURLY[k])) HOURLY[k]=[]; });
+  }
   var prodNextId = 1;
   var prodState = { line:(function(){ try{ var v=localStorage.getItem("aquafinaProdLine"); return ["4","5","6","8"].indexOf(v)!==-1?v:null; }catch(e){ return null; } })(), photoUrl:"", resetConfirmed:false, reasonFault:"", recording:false, recog:null, finalText:"", text:"" };
   function prodLine(){ return operatorLockedLine() || prodState.line || null; }
@@ -4752,6 +4777,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var td = $("prodTranscript"); td.textContent = "اللي هتقوله هيظهر هنا…"; td.classList.add("empty");
     renderProduction();
     renderLines();
+    if(typeof renderShiftStrips === "function") renderShiftStrips();
     enforceRoleLock();
     if(entry.hourlyProd === null){
       toast("اتسجلت قراءة بداية الوردية على خط " + line + ": العداد " + fmt(entry.reading) + " — إنتاج الساعة الجاية هيتحسب من الفرق عنها");
@@ -4902,21 +4928,34 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     return { def:def, start:start, end:start + def.hours*3600000 };
   }
   var ydayView = "day";
+  var tdayView = "day";
   function windowCardHTML(line, from, to, showHours, totalLabel){
-    var prod = 0, has = false;
+    var prod = 0, has = false, lastHe = 0, lastEntry = null;
     normalizeHourly();
     (HOURLY[line]||[]).forEach(function(e){
       var he = hourEndOf(e.at);
-      if(he > from && he <= to && e.hourlyProd !== null && e.hourlyProd !== undefined){ prod += +e.hourlyProd || 0; has = true; }
+      if(he > from && he <= to){
+        if(e.hourlyProd !== null && e.hourlyProd !== undefined){ prod += +e.hourlyProd || 0; has = true; }
+        if(he >= lastHe){ lastHe = he; lastEntry = e; }
+      }
     });
     var hourRows = "";
     if(showHours){
       var byHe = {};
       (HOURLY[line]||[]).forEach(function(e){ var he2 = hourEndOf(e.at); if(he2 > from && he2 <= to) byHe[he2] = e; });
-      for(var hh = from + 3600000; hh <= to; hh += 3600000){
+      /* لحد آخر ساعة اتسجلت بس — ساعات لسه ما جتش ما تظهرش */
+      var cap = lastHe ? Math.min(to, lastHe) : to;
+      for(var hh = from + 3600000; hh <= cap; hh += 3600000){
         var ee = byHe[hh];
-        hourRows += '<div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;font-weight:800"><span>قراءة ' + fmtTime(hh) + '</span><b>'
+        var isLast = hh === lastHe;
+        hourRows += '<div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;font-weight:800'
+          + (isLast ? ';background:#e7f7ec;border-radius:8px;padding-inline:8px' : '') + '"><span>قراءة ' + fmtTime(hh) + (isLast ? ' · آخر ساعة اتسجلت ✓' : '') + '</span><b>'
           + (!ee ? "—" : (ee.hourlyProd === null || ee.hourlyProd === undefined ? fmt(ee.reading) + " بداية" : fmt(ee.hourlyProd))) + '</b></div>';
+      }
+      if(lastEntry){
+        hourRows = '<div style="background:#e7f7ec;border:2px solid #1d9d55;border-radius:10px;padding:8px 10px;font-weight:900;margin-bottom:8px">آخر قراءة اتسجلت: العداد ' + fmt(lastEntry.reading)
+          + (lastEntry.hourlyProd === null || lastEntry.hourlyProd === undefined ? ' · بداية' : ' · إنتاج الساعة ' + fmt(lastEntry.hourlyProd) + ' ' + LINES[line].unit)
+          + ' · قراءة ' + fmtTime(lastHe) + '</div>' + hourRows;
       }
     }
     var fl = faults.filter(function(f){ return f.line === line && f.startedAt >= from && f.startedAt < to; })
@@ -4947,8 +4986,15 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     });
     var dbox = $("dailyBox");
     if(dbox){
-      var per = dayPeriod("today");
-      dbox.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, per.from, per.to, true, "إجمالي اليوم"); }).join("") + '</div>';
+      document.querySelectorAll("[data-tday]").forEach(function(b){ b.classList.toggle("sel", b.getAttribute("data-tday") === tdayView); });
+      if(tdayView === "day"){
+        var per = dayPeriod("today");
+        dbox.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, per.from, per.to, true, "إجمالي اليوم لحد آخر ساعة اتسجلت"); }).join("") + '</div>';
+      } else {
+        var tidx = tdayView === "shift1" ? 0 : (tdayView === "shift2" ? 1 : 2);
+        var tw = shiftWindowFor("today", tidx);
+        dbox.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, tw.start, tw.end, true, "إجمالي الوردية"); }).join("") + '</div>';
+      }
     }
     var ybox = $("yesterdayBox");
     if(ybox){
@@ -4965,7 +5011,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   document.addEventListener("click", function(ev){
     var b = ev.target && ev.target.closest ? ev.target.closest("[data-yday]") : null;
-    if(b){ ydayView = b.getAttribute("data-yday"); renderShiftPages(); }
+    if(b){ ydayView = b.getAttribute("data-yday"); renderShiftPages(); return; }
+    var tb = ev.target && ev.target.closest ? ev.target.closest("[data-tday]") : null;
+    if(tb){ tdayView = tb.getAttribute("data-tday"); renderShiftPages(); }
   });
   function renderShiftStrips(){
     renderShiftPages();
