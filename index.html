@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-23-5" />
+<meta name="app-version" content="2026-12-23-6" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-23-5";
+(function(){var V="2026-12-23-6";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -4307,7 +4307,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
      قراءة أقل من اللي قبلها ممنوعة إلا بتأكيد reset صريح (العداد اتصفّر/اتغيّر) */
   var HOURLY = { "4":[], "5":[], "6":[], "8":[] };
   var prodNextId = 1;
-  var prodState = { line:null, photoUrl:"", resetConfirmed:false, reasonFault:"", recording:false, recog:null, finalText:"", text:"" };
+  var prodState = { line:(function(){ try{ var v=localStorage.getItem("aquafinaProdLine"); return ["4","5","6","8"].indexOf(v)!==-1?v:null; }catch(e){ return null; } })(), photoUrl:"", resetConfirmed:false, reasonFault:"", recording:false, recog:null, finalText:"", text:"" };
   function prodLine(){ return operatorLockedLine() || prodState.line || null; }
   function prodLast(line){ var a = HOURLY[line] || []; return a.length ? a[a.length-1] : null; }
   function prodHourLabel(ts){
@@ -4366,7 +4366,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       }).join("");
       document.querySelectorAll("[data-prod-line]").forEach(function(b){
         b.addEventListener("click", function(){
-          prodState.line = b.getAttribute("data-prod-line");
+          prodState.line = b.getAttribute("data-prod-line"); try{ localStorage.setItem("aquafinaProdLine", prodState.line); }catch(e){}
           prodState.resetConfirmed = false; prodState.reasonFault = "";
           renderProduction();
         });
@@ -4588,6 +4588,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     $("prodPhotoStatus").textContent = "الصورة إثبات بس — مش بتغني عن كتابة الرقم، والتسجيل بيتم من غيرها عادي";
     var td = $("prodTranscript"); td.textContent = "اللي هتقوله هيظهر هنا…"; td.classList.add("empty");
     renderProduction();
+    renderLines();
     enforceRoleLock();
     if(entry.hourlyProd === null){
       toast("اتسجلت قراءة بداية الوردية على خط " + line + ": العداد " + fmt(entry.reading) + " — إنتاج الساعة الجاية هيتحسب من الفرق عنها");
@@ -4999,6 +5000,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(Array.isArray(__savedState.blocked)) BLOCKED_READERS = __savedState.blocked;
     if(CHAT_MSGS.length) chatGreeted = true;
   }
+  if(!prodState.line){ var __best=null,__bestAt=0; ["4","5","6","8"].forEach(function(k){ (HOURLY[k]||[]).forEach(function(e){ if(e.at>__bestAt){__bestAt=e.at;__best=k;} }); }); if(__best) prodState.line=__best; }
   renderIdentity();
   initAlarmCenter();
   renderOpPage();
