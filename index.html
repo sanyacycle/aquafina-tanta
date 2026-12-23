@@ -1146,52 +1146,41 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     <div class="speed-grid" id="speedGrid"></div>
   </section>
 
-  <!-- صفحة المشغل — صوت بس: مفيش أي إدخال كتابي إجباري. الخط والاسم من بطاقة الدخول -->
+  <!-- صفحة المشغل — بسيطة: صوت أو دوس على ماكينة من ماكينات خطه -->
   <section data-page="voice" aria-labelledby="h-op" id="secOp">
     <div class="sec-head">
       <img class="head-logo" src="data:," data-fill="logo" alt="" aria-hidden="true" width="34" height="34" />
-      <h2 id="h-op">سجّل بصوتك وبس</h2>
-      <span class="hint">اتكلم جملة واحدة بالمصري — النموذج يفهم ويسجل. خطك واسمك بيتاخدوا من بطاقة دخولك، مش محتاج تقولهم ولا تكتبهم</span>
+      <h2 id="h-op">صفحتك يا مشغل</h2>
     </div>
     <div class="op-card">
       <div class="op-id-strip" id="opIdStrip"></div>
-      <div style="display:flex;gap:12px;margin:12px 0">
-        <button type="button" id="opFaultBtn" style="flex:1;padding:20px;font:inherit;font-size:22px;font-weight:900;border:0;border-radius:14px;background:#dc2626;color:#fff">عندنا عطل</button>
-        <button type="button" id="opRunMainBtn" style="flex:1;padding:20px;font:inherit;font-size:22px;font-weight:900;border:0;border-radius:14px;background:#16a34a;color:#fff">اشتغلنا</button>
-      </div>
-      <div id="opCounterCard" style="margin:14px 0;padding:16px;border:2px solid var(--blue);border-radius:16px;background:var(--blue-soft,#eaf4ff)">
-        <div style="font-size:20px;font-weight:900">قراءة العداد كل ساعة — مسؤوليتك إنت يا مشغل</div>
-        <div id="opCounterSummary" style="margin:8px 0;font-weight:700">قول «العداد كذا» بالصوت أو اكتبه أو صوّر العداد، والتطبيق يحسب إنتاج الساعة وكفاءتها على خطك وباسمك.</div>
-        <button type="button" id="opCounterBtn" style="width:100%;padding:16px;font:inherit;font-size:19px;font-weight:900;border:0;border-radius:14px;background:var(--blue);color:#fff">سجّل العداد دلوقتي</button>
-      </div>
-      <div class="op-mic-wrap">
-        <button type="button" class="op-mic" id="opMicBtn" aria-label="ابدأ الكلام لتسجيل العطل بالصوت">
+      <div id="opOpenArea"></div>
+      <div class="op-mic-wrap" style="justify-content:center;text-align:center">
+        <button type="button" class="op-mic" id="opMicBtn" aria-label="اتكلم وسجل العطل بصوتك">
           <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
           <span id="opMicLabel">اتكلم</span>
         </button>
         <span class="voice-timer" id="opTimer" style="display:none">00:00</span>
-        <span class="op-mic-hint" id="opStatus">دوس الميكروفون وقول اللي حصل، زي: «الليبل وقف 35 دقيقة على ضبط القطعية» — أو «وقفنا دلوقتي على الليبل» — أو «واقفين كهرباء على الفلر ومحتاجين كهربائي»</span>
       </div>
-      <audio class="voice-audio" id="opAudio" controls aria-label="تشغيل تسجيلك الصوتي للمراجعة"></audio>
-      <div style="font-weight:900;margin-top:10px">اللي قلته — راجعه قبل التسجيل:</div>
-      <div class="op-transcript empty" id="opTranscript">اللي هتقوله هيظهر هنا وانت بتتكلم…</div>
-      <textarea id="opTranscriptEdit" rows="2" placeholder="لو الكلام ما ظهرش أو فيه غلطة، اكتبه أو عدّله هنا بنفسك" style="width:100%;box-sizing:border-box;margin-top:8px;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font:inherit"></textarea>
-      <div style="font-weight:900;margin-top:8px">الكلام ده صح ولا لا؟ لو صح دوس «صح — سجّل»، ولو غلط عدّله فوق الأول.</div>
-      <div class="parsed-box" id="opParsedBox">
-        <div class="pb-title">النموذج فهم من كلامك:</div>
-        <div class="parsed-chips" id="opChips"></div>
+      <div class="op-mic-hint" id="opStatus" style="text-align:center">دوس الميكروفون وقول العطل، زي: «وقفنا على الليبل» أو «الليبل وقف 35 دقيقة»</div>
+      <div id="opVoiceConfirm" style="display:none">
+        <div class="op-transcript empty" id="opTranscript">اللي هتقوله هيظهر هنا…</div>
+        <div class="parsed-box" id="opParsedBox"><div class="parsed-chips" id="opChips"></div></div>
+        <div style="display:flex;gap:10px;margin-top:10px">
+          <button type="button" class="op-submit" id="opSubmitBtn" disabled style="flex:2">صح — سجّل</button>
+          <button type="button" id="opRetryBtn" style="flex:1;padding:12px;border-radius:12px;font:inherit;font-weight:900">قول تاني</button>
+        </div>
       </div>
-      <div class="op-photo-row">
-        <label class="op-photo-btn" for="opPhotoInput">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          صوّر العطل (اختياري)
-        </label>
-        <input type="file" id="opPhotoInput" accept="image/*" capture="environment" style="display:none" />
-        <img class="op-photo-preview" id="opPhotoPreview" alt="صورة العطل اللي هتتattach مع التسجيل" />
-        <span class="voice-status" id="opPhotoStatus">الصورة اختيارية — التسجيل بيتم من غيرها عادي</span>
-      </div>
-      <button type="button" class="op-submit" id="opSubmitBtn" disabled>صح — سجّل</button> <button type="button" id="opEditBtn" style="padding:12px 18px;border-radius:10px;font:inherit;font-weight:800">تعديل الكلام</button>
-      <div id="opOpenArea"></div>
+      <textarea id="opTranscriptEdit" style="display:none" aria-hidden="true"></textarea>
+      <audio class="voice-audio" id="opAudio" style="display:none"></audio>
+      <input type="file" id="opPhotoInput" accept="image/*" style="display:none" />
+      <img id="opPhotoPreview" alt="" style="display:none" />
+      <span id="opPhotoStatus" style="display:none"></span>
+      <h3 style="margin:22px 0 4px;font-size:20px;font-weight:900">مش عايز تتكلم؟ دوس على الماكينة اللي واقفة</h3>
+      <div style="font-weight:700;color:var(--ink2);margin-bottom:10px">دي ماكينات خطك إنت بس</div>
+      <div id="opMachineGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div>
+      <div id="opFaultPanel"></div>
+      <button type="button" id="opCounterBtn" style="width:100%;margin-top:22px;padding:18px;font:inherit;font-size:19px;font-weight:900;border:0;border-radius:14px;background:var(--blue);color:#fff">سجّل قراءة العداد</button>
       <div id="opFixedByArea"></div>
     </div>
   </section>
@@ -2212,6 +2201,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       hourEnd:new Date(entry.at).toISOString(), recordedAt:new Date(entry.at).toISOString(),
       resetConfirmed:!!entry.reset, lowReason:entry.reason || undefined });
   }
+  var sheetPulledOnce = false;
   function pullFromSheet(){
     if(!sheetToken()) return Promise.resolve(false);
     return Promise.all([
@@ -2229,8 +2219,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
             stopped:true, status:it.open ? "received" : "done", plannedStop:it.stopType === "مخطط",
             comingTech:it.comingBy || "", fixedBy:it.fixedBy || "", needs:it.needed || "", rootCause:"", parts:[] });
           changed = true;
+          if(sheetPulledOnce && it.open && typeof triggerAlarm === "function") triggerAlarm("new", faults[0]);
         });
       }
+      sheetPulledOnce = true;
       if(res[1] && Array.isArray(res[1].items) && typeof HOURLY !== "undefined"){
         res[1].items.slice().reverse().forEach(function(it){
           var lk = String(it.line||"").replace("Line ","");
@@ -2266,7 +2258,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       renderSyncStatus("اتمسح الرمز من الجهاز — التسجيلات هتفضل pending لحد ما تحط رمز.");
     });
     window.addEventListener("online", function(){ flushSyncQueue(); });
-    setInterval(function(){ if(syncQueue().length) flushSyncQueue(); }, 60000);
+    setInterval(function(){ if(syncQueue().length) flushSyncQueue(); pullFromSheet(); }, 60000);
     renderSyncStatus();
     if(sheetToken()) flushSyncQueue().then(pullFromSheet);
   }
@@ -3538,7 +3530,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(ready){
       $("idSummary").innerHTML = 'إنت مسجل دخولك باسم <b>' + esc(currentUser.name) + '</b> — الدور: <b>' + esc(currentUser.role) + '</b>'
         + (currentUser.role === "مشغل" ? ' — خطك: <b>خط ' + currentUser.line + '</b>، وإنت المشغل الوحيد اللي له خط واحد: صفحاتك هتظهر لك خطك بس عشان تبقى مركز فيه' : ' — <b>إنت على كل الخطوط</b>، مش خط واحد: المهندسين والفنيين والمديرين ما بيختاروش خط في الدخول، وبيشوفوا الأربع خطوط (4 و5 و6 و8) في صفحاتهم')
-        + '. <span class="ok-txt">أي بداية عطل أو «تم تشغيل» أو سبب حقيقي بعده هيتسجل باسمك لوحده.</span>'
+        + '. <span class="ok-txt">اسمك محفوظ على الجهاز — مش هنطلبه منك تاني لما تفتح. أي بداية عطل أو «تم تشغيل» هيتسجل باسمك لوحده.</span>'
         + (canMarkPlanned()
             ? ' <b style="color:var(--ok)">صلاحية التخطيط: دورك يقدر يعلّم أي وقفة «مخطط» (يدوي أو بالصوت «خلي … مخطط» أو من اللوحة أو من قايمة مخطط النهاردة)، وكل قرار هيتسجل باسمك ووقته.</b>'
             : ' <b style="color:var(--bad)">صلاحية التخطيط: دورك ما يقدرش يعلّم «مخطط» — دي لمهندس إنتاج ومدير إنتاج بس. صيانة لا، مدير صيانة لا، أي حد تاني لا.</b>');
@@ -3617,7 +3609,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       wz.innerHTML = 'هتسجل باسمك لوحدك: <b>' + esc(identityLabel()) + '</b> — الاسم بيتاخد من بطاقة دخولك، مش محتاج تكتبه تاني.';
       $("idSummary").innerHTML = 'إنت مسجل دخولك باسم <b>' + esc(currentUser.name) + '</b> — الدور: <b>' + esc(currentUser.role) + '</b>'
         + (currentUser.line ? ' — خطك: <b>خط ' + currentUser.line + '</b>' : '')
-        + '. <span class="ok-txt">أي بداية عطل أو «تم تشغيل» أو سبب حقيقي بعده هيتسجل باسمك لوحده.</span>'
+        + '. <span class="ok-txt">اسمك محفوظ على الجهاز — مش هنطلبه منك تاني لما تفتح. أي بداية عطل أو «تم تشغيل» هيتسجل باسمك لوحده.</span>'
         + (canMarkPlanned() ? ' <b style="color:var(--ok)">دورك يقدر يعلّم «مخطط».</b>' : ' <b style="color:var(--bad)">دورك ما يقدرش يعلّم «مخطط» — مهندس إنتاج ومدير إنتاج بس.</b>');
     }
   }
@@ -4196,6 +4188,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var box = $("opParsedBox"), chips = $("opChips"), btn = $("opSubmitBtn");
     if(!box) return;
     var txt = opState.text.trim();
+    var vc = $("opVoiceConfirm"); if(vc) vc.style.display = txt ? "" : "none";
     if(!txt){ box.classList.remove("show"); btn.disabled = true; return; }
     var p = parseVoiceText(txt);
     var line = operatorLockedLine() || p.line;
@@ -4220,6 +4213,52 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     btn.disabled = !(p.intent === "close" || p.makePlanned || p.machineName || p.utility || (opState.expectTech && p.fixedBy));
     btn.textContent = p.intent === "close" ? "صح — اقفل العطل (اشتغلنا)" : (p.makePlanned ? (canMarkPlanned() ? "نفّذ أمر التخطيط" : "نفّذ (هيترفض لدورك)") : "صح — سجّل");
   }
+
+  var opSelMachine = "";
+  function renderOpMachines(line, openFaults){
+    var grid = $("opMachineGrid"); if(!grid) return;
+    if(!line){ grid.innerHTML = '<div style="font-weight:800">سجّل دخولك واختر خطك من «حسابي» الأول</div>'; return; }
+    var openNames = (openFaults||[]).map(function(f){ return f.machine; });
+    grid.innerHTML = (MACHINES[line]||[]).map(function(m){
+      var isOpen = openNames.indexOf(m.name) !== -1;
+      return '<button type="button" data-op-machine="' + esc(m.name) + '" style="padding:18px 10px;font:inherit;font-size:17px;font-weight:900;border-radius:14px;border:2px solid ' + (isOpen ? '#dc2626' : 'var(--line,#cbd5e1)') + ';background:' + (isOpen ? '#fef2f2' : 'var(--surface,#fff)') + ';color:inherit">' + esc(m.name) + (isOpen ? '<div style="font-size:13px;color:#dc2626">واقفة دلوقتي</div>' : '') + '</button>';
+    }).join("");
+    grid.querySelectorAll("[data-op-machine]").forEach(function(b){
+      b.addEventListener("click", function(){ opPickMachine(line, b.getAttribute("data-op-machine")); });
+    });
+    if(opSelMachine) opPickMachine(line, opSelMachine, true);
+  }
+  function opPickMachine(line, machine, keep){
+    opSelMachine = machine;
+    var panel = $("opFaultPanel"); if(!panel) return;
+    var hist = ((FAULT_HISTORY[line]||{})[machine]||[]).slice(0,6).map(function(x){ return x[0]; });
+    var choices = hist.concat(["مش عارف العطل لسه"]);
+    panel.innerHTML = '<div style="margin-top:16px;padding:16px;border:2px solid var(--blue);border-radius:16px">'
+      + '<div style="font-size:19px;font-weight:900;margin-bottom:10px">' + esc(machine) + ' — إيه العطل؟ دوس واحدة وهتتسجل على طول</div>'
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">'
+      + choices.map(function(c){ return '<button type="button" data-op-fault="' + esc(c) + '" style="padding:16px 12px;font:inherit;font-size:16px;font-weight:800;border-radius:12px;border:2px solid var(--line,#cbd5e1);background:var(--surface,#fff);color:inherit;text-align:right">' + esc(c) + '</button>'; }).join("")
+      + '</div><button type="button" id="opFaultCancel" style="margin-top:12px;padding:10px 18px;border-radius:10px;font:inherit;font-weight:800">إلغاء</button></div>';
+    panel.querySelectorAll("[data-op-fault]").forEach(function(b){
+      b.addEventListener("click", function(){ opRegisterTapFault(line, machine, b.getAttribute("data-op-fault")); });
+    });
+    $("opFaultCancel").addEventListener("click", function(){ opSelMachine=""; panel.innerHTML=""; });
+    if(!keep) panel.scrollIntoView({behavior:"smooth", block:"center"});
+  }
+  function opRegisterTapFault(line, machine, title){
+    var dup = faults.filter(function(x){ return x.line===line && x.machine===machine && x.status!=="done"; })[0];
+    if(dup){ toast(machine + " مسجلة واقفة أصلًا — لما ترجع دوس «اشتغلنا» فوق"); opSelMachine=""; $("opFaultPanel").innerHTML=""; renderOpPage(); return; }
+    var who = identityReady() ? identityLabel() : ("مشغل خط " + line);
+    var nf = { id: nextId++, line: line, machine: machine, title: title,
+      plannedStop:false, unknown: title==="مش عارف العطل لسه", realFault:"", manualMins:null,
+      needs:"", fixedBy:"", voiceTranscript:"", desc:"اتسجل بدوسة على الماكينة من صفحة المشغل.",
+      startedBy: who, startedAt: Date.now(), returnedBy:null, returnedAt:null,
+      stopped:true, status:"new", rootCause:"", rootCauseBy:"", parts:[] };
+    faults.unshift(nf); syncFaultRegister(nf);
+    triggerAlarm("new", nf);
+    toast("اتسجل: " + machine + " — " + title + " على خط " + line);
+    opSelMachine=""; $("opFaultPanel").innerHTML="";
+    renderBoard(); renderOpPage(); enforceRoleLock();
+  }
   function renderOpPage(){
     var strip = $("opIdStrip");
     if(!strip) return;
@@ -4234,47 +4273,19 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var openFaults = line ? faults.filter(function(x){ return x.line === line && x.status !== "done"; }) : [];
     if(openFaults.length){
       area.innerHTML = openFaults.map(function(f){
-        return '<div class="op-open"><div class="oo-title">عطل مفتوح على خطك دلوقتي: ' + esc(f.machine) + ' — ' + esc(f.title) + '</div>'
-        + '<div class="oo-meta">بدأ الساعة ' + fmtTime(f.startedAt) + ' · واقف من ' + fmtDur(Date.now() - f.startedAt) + (f.needs ? ' · محتاج ' + esc(f.needs) : '') + (f.plannedStop ? ' · توقف مخطط (مرافق)' : '') + '</div>'
-        + (f.voiceTranscript ? '<div class="oo-meta">اللي قلته: «' + esc(f.voiceTranscript) + '»</div>' : '')
+        return '<div class="op-open"><div class="oo-title">واقفين على: ' + esc(f.machine) + ' — ' + esc(f.title) + '</div>'
+        + '<div class="oo-meta">واقف من ' + fmtDur(Date.now() - f.startedAt) + (f.needs ? ' · محتاج ' + esc(f.needs) : '') + '</div>'
         + (f.comingTech ? '<div class="op-coming">' + RUN_SVG + '<span>' + esc(f.comingTech) + ' جاي لك دلوقتي</span></div>' : '')
-        + '<button type="button" class="op-run-btn" data-op-run="' + f.id + '">اشتغلنا — سجّل الرجوع دلوقتي</button></div>';
+        + '<button type="button" class="op-run-btn" data-op-run="' + f.id + '">اشتغلنا</button></div>';
       }).join("");
       area.querySelectorAll("[data-op-run]").forEach(function(b){
         b.addEventListener("click", function(){ closeOpOpenFault(null, +b.getAttribute("data-op-run")); });
       });
     } else {
-      area.innerHTML = '<div class="op-none">' + (line ? 'مفيش عطل مفتوح على خطك دلوقتي' : 'اختر خطك من بطاقة الدخول عشان يظهر هنا العطل المفتوح على خطك') + '</div>';
+      area.innerHTML = "";
     }
-    /* صف «تم الإصلاح بواسطة الفني» — بيظهر بعد ما آخر عطل يتقفل */
-    var fbArea = $("opFixedByArea");
-    var lf = opState.lastClosedId ? findFaultById(opState.lastClosedId) : null;
-    if(lf && lf.status === "done"){
-      fbArea.innerHTML = '<div class="op-fixedby"><div class="fb-title">تم الإصلاح بواسطة الفني — ' + esc(lf.machine) + ' (اختر الاسم أو قوله بالصوت):</div>'
-        + '<div class="btn-grid">'
-        + knownTechs().map(function(n){ return '<button type="button" class="pick' + (lf.fixedBy === n ? ' sel' : '') + '" data-op-tech="' + esc(n) + '">الفني ' + esc(n) + '</button>'; }).join("")
-        + '<button type="button" class="pick unknown" data-op-tech-other="1">فني آخر<span class="sub">دوس هنا وبعدين قوله بالصوت: «اشتغلنا بواسطة الفني …»</span></button>'
-        + '</div>'
-        + (lf.fixedBy ? '<div style="margin-top:9px;font-size:14px;font-weight:800">المسجل على العطل: <b>الفني ' + esc(lf.fixedBy) + '</b> — وبيظهر كده على لوحة الصيانة</div>' : '')
-        + '</div>';
-      fbArea.querySelectorAll("[data-op-tech]").forEach(function(b){
-        b.addEventListener("click", function(){
-          lf.fixedBy = b.getAttribute("data-op-tech");
-          syncFaultClose(lf);
-          toast("اتسجل: تم الإصلاح بواسطة الفني " + lf.fixedBy);
-          renderBoard(); renderOpPage();
-        });
-      });
-      var other = fbArea.querySelector("[data-op-tech-other]");
-      if(other) other.addEventListener("click", function(){
-        opState.expectTech = true;
-        opSetStatus("دوس الميكروفون وقول: «اشتغلنا بواسطة الفني» وبعدها اسم الفني — الاسم هيتسجل على العطل اللي لسه مقفول", false);
-        renderOpChips();
-        $("opMicBtn").scrollIntoView({ behavior:"smooth", block:"center" });
-      });
-    } else {
-      fbArea.innerHTML = "";
-    }
+    renderOpMachines(line, openFaults);
+    $("opFixedByArea").innerHTML = "";
     renderOpChips();
   }
   function opTimerTick(){
@@ -4405,14 +4416,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var td = $("opTranscript"); td.textContent = opState.text || "اللي هتقوله هيظهر هنا وانت بتتكلم…";
     td.classList.toggle("empty", !opState.text); renderOpChips();
   });
-  $("opFaultBtn").addEventListener("click", function(){ opSetStatus("قول العطل بصوتك — خطك معروف من دخولك، مش محتاج تقوله", false); if(!opState.recording) startOpRec(); });
-  $("opRunMainBtn").addEventListener("click", function(){
-    var line=operatorLockedLine();
-    var open=line?faults.filter(function(x){return x.line===line&&x.status!=="done";}):[];
-    if(open.length){ closeOpOpenFault(null, open[0].id); }
-    else { toast("اشتغلنا — مفيش عطل مفتوح على خطك، وآخر عطل متقفل ومدته متسجلة"); renderOpPage(); }
-  });
-  $("opEditBtn").addEventListener("click", function(){ $("opTranscriptEdit").focus(); $("opTranscriptEdit").scrollIntoView({behavior:"smooth",block:"center"}); });
+  $("opRetryBtn").addEventListener("click", function(){ clearOpVoice(); });
   if(!(window.SpeechRecognition || window.webkitSpeechRecognition)){
     opSetStatus("المتصفح ده مش بيحوّل الكلام لنص — اكتب اللي حصل في خانة «اللي قلته» تحت، وراجعه، وبعدين دوس «صح — سجّل». خطك بييجي من دخولك لوحده.", false);
   }
@@ -4543,7 +4547,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   function renderProduction(){
     persistState();
-    var opSum = $("opCounterSummary");
+    var opSum = $("opCounterSummary"); if(opSum){}
     if(opSum && identityReady() && currentUser.role === "مشغل"){
       opSum.innerHTML = "إنت: <b>" + esc(currentUser.name) + "</b> — مشغل خط <b>" + esc(currentUser.line) + "</b>. كل ساعة قول «العداد كذا» بالصوت أو اكتبه أو صوّر العداد، والتطبيق يحسب إنتاج الساعة وكفاءتها باسمك وعلى خطك بس.";
     }
