@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-24-3" />
+<meta name="app-version" content="2026-12-24-4" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-24-3";
+(function(){var V="2026-12-24-4";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -421,8 +421,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
      والمشغل عمره ما يشوف غير صفحاته (صوت بس + إنتاج الساعة + حسابي) مهما حصل بعد أي تسجيل */
   body:not(.pages-ready) #pageNav [data-nav]:not([data-nav="account"]),
   body:not(.pages-ready) [data-page]:not([data-page="account"]){display:none !important}
-  body.role-operator #pageNav [data-nav]:not([data-nav="voice"]):not([data-nav="production"]):not([data-nav="shift1"]):not([data-nav="shift2"]):not([data-nav="daily"]):not([data-nav="yesterday"]):not([data-nav="account"]),
-  body.role-operator [data-page]:not([data-page="voice"]):not([data-page="production"]):not([data-page="shift1"]):not([data-page="shift2"]):not([data-page="daily"]):not([data-page="yesterday"]):not([data-page="account"]){display:none !important}
+  body.role-operator #pageNav [data-nav]:not([data-nav="voice"]):not([data-nav="production"]):not([data-nav="shift1"]):not([data-nav="shift2"]):not([data-nav="shift3"]):not([data-nav="daily"]):not([data-nav="account"]),
+  body.role-operator [data-page]:not([data-page="voice"]):not([data-page="production"]):not([data-page="shift1"]):not([data-page="shift2"]):not([data-page="shift3"]):not([data-page="daily"]):not([data-page="account"]){display:none !important}
   .page-title{
     display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:16px 2px 0;
   }
@@ -904,6 +904,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     <button type="button" data-nav="production">إنتاج الساعة</button>
     <button type="button" data-nav="shift1">الوردية الأولى</button>
     <button type="button" data-nav="shift2">الوردية الثانية</button>
+    <button type="button" data-nav="shift3">الوردية الثالثة</button>
     <button type="button" data-nav="daily">إنتاج اليوم</button>
     <button type="button" data-nav="yesterday">اليوم اللي قبله</button>
     <button type="button" data-nav="register">تسجيل عطل</button>
@@ -1156,6 +1157,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   <section data-page="shift2" aria-labelledby="h-shift2">
     <div class="sec-head"><h2 id="h-shift2">الوردية الثانية</h2></div>
     <div id="shift2Box"></div>
+  </section>
+  <section data-page="shift3" aria-labelledby="h-shift3">
+    <div class="sec-head"><h2 id="h-shift3">الوردية الثالثة</h2></div>
+    <div id="shift3Box"></div>
   </section>
   <section data-page="daily" aria-labelledby="h-daily">
     <div class="sec-head"><h2 id="h-daily">إنتاج اليوم</h2></div>
@@ -1746,16 +1751,16 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   var PLANNED_ROLES = ["مهندس إنتاج","مدير إنتاج"];
   /* كل واحد يفتح على صفحته بس: المشغل صفحته وخطه واسمه، وكل دور يشوف صفحاته المسموحة بس */
   var ROLE_PAGES = {
-    "مشغل": ["voice","production","shift1","shift2","daily","yesterday","account"],
-    "مهندس إنتاج": ["home","production","shift1","shift2","daily","yesterday","register","board","schedule","account","help"],
-    "مهندس صيانة": ["home","production","shift1","shift2","daily","yesterday","register","board","schedule","account","help"],
-    "مدير إنتاج": ["home","production","shift1","shift2","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
-    "مدير صيانة": ["home","production","shift1","shift2","daily","yesterday","register","board","schedule","account","help"],
-    "مدير مصنع": ["home","production","shift1","shift2","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
-    "مدير P&S": ["home","production","shift1","shift2","daily","yesterday","board","schedule","account","help"],
+    "مشغل": ["voice","production","shift1","shift2","shift3","daily","account"],
+    "مهندس إنتاج": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
+    "مهندس صيانة": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
+    "مدير إنتاج": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
+    "مدير صيانة": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
+    "مدير مصنع": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
+    "مدير P&S": ["home","production","shift1","shift2","shift3","daily","yesterday","board","schedule","account","help"],
     "فني صيانة كهربية": ["board","register","account"],
     "فني صيانة ميكانيكية": ["board","register","account"],
-    "مدخل بيانات": ["production","shift1","shift2","daily","yesterday","register","board","account"]
+    "مدخل بيانات": ["production","shift1","shift2","shift3","daily","yesterday","register","board","account"]
   };
   var ROLE_LANDING = {"مشغل":"voice","مهندس إنتاج":"home","مهندس صيانة":"home","مدير إنتاج":"home","مدير صيانة":"home","مدير مصنع":"home","مدير P&S":"home","فني صيانة كهربية":"board","فني صيانة ميكانيكية":"board","مدخل بيانات":"production"};
   function allowedPages(){ return identityReady() ? (ROLE_PAGES[currentUser.role] || ["account"]) : ["account"]; }
@@ -4980,7 +4985,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   function renderShiftPages(){
     if(isTechRole(currentUser.role)) return;
     var grid = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px';
-    [["shift1Box",0],["shift2Box",1]].forEach(function(pair){
+    [["shift1Box",0],["shift2Box",1],["shift3Box",2]].forEach(function(pair){
       var box = $(pair[0]); if(!box) return;
       var w = shiftWindowFor("today", pair[1]);
       box.innerHTML = '<div style="' + grid + '">' + visibleLines().map(function(l){ return windowCardHTML(l, w.start, w.end, true, "إجمالي الوردية"); }).join("") + '</div>';
