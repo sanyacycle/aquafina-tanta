@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-24-7" />
+<meta name="app-version" content="2026-12-24-8" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-24-7";
+(function(){var V="2026-12-24-8";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -4507,6 +4507,40 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         var key=e.serverId||(e.id+"|"+e.at+"|"+e.reading);
         if(seen[key]) return; seen[key]=1; e.line=k; out.push(e);
       });
+      /* العداد تراكمي: إنتاج الساعة = قراءة الساعة − قراءة الساعة اللي قبلها.
+         يتحسب هنا دايمًا من القراءات نفسها، ولا يؤخذ جاهزًا من الشيت ولا يُجمع العداد على العداد.
+         أول قراءة = بداية (لا إنتاج)، والـ reset المؤكد يتحسب من الصفر. */
+      var prev=null;
+      var opStart=function(ts){ var d=new Date(ts); var s=new Date(d.getFullYear(),d.getMonth(),d.getDate(),8,0,0,0); if(d<s) s.setDate(s.getDate()-1); return s.getTime(); };
+      out.forEach(function(e){
+        var reading=+e.reading;
+        /* فجوة عبر بداية يوم تشغيل جديد بأكثر من ساعة: بداية جديدة، لا إنتاج منسوب لليوم */
+        if(prev && typeof hourEndOf==="function" && opStart(hourEndOf(e.at)-1)!==opStart(hourEndOf(prev.at)-1) && (hourEndOf(e.at)-hourEndOf(prev.at))>3600000) prev=null;
+        if(!prev || isNaN(reading)){
+          e.prevReading=null; e.hourlyProd=null; e.expected=null; e.eff=null; e.diff=null;
+        } else if(reading >= +prev.reading){
+          e.prevReading=+prev.reading;
+          e.hourlyProd=reading - (+prev.reading);
+          var mins=Math.max(1, Math.round(((e.at||0)-(prev.at||0))/60000));
+          /* قراءات على رأس الساعة: الفترة بعدد الساعات بين نهايتي الساعتين */
+          var heDiff=(typeof hourEndOf==="function") ? Math.round((hourEndOf(e.at)-hourEndOf(prev.at))/60000) : 0;
+          if(heDiff>0) mins=heDiff;
+          e.expected=LINES[k].realSpeed*(mins/60);
+          e.diff=e.hourlyProd-e.expected;
+          e.eff=mins<10?null:(e.expected>0?e.hourlyProd/e.expected*100:0);
+        } else if(e.reset){
+          e.prevReading=+prev.reading; e.hourlyProd=reading;
+          var mins2=Math.max(1, Math.round(((e.at||0)-(prev.at||0))/60000));
+          var heDiff2=(typeof hourEndOf==="function") ? Math.round((hourEndOf(e.at)-hourEndOf(prev.at))/60000) : 0;
+          if(heDiff2>0) mins2=heDiff2;
+          e.expected=LINES[k].realSpeed*(mins2/60);
+          e.diff=e.hourlyProd-e.expected;
+          e.eff=mins2<10?null:(e.expected>0?e.hourlyProd/e.expected*100:0);
+        } else {
+          e.prevReading=+prev.reading; e.hourlyProd=null; e.expected=null; e.eff=null; e.diff=null;
+        }
+        prev=e;
+      });
       HOURLY[k]=out;
     });
   }
@@ -4553,7 +4587,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var line = prodLine();
     var raw = $("prodReading").value.trim().replace(/[٠-٩]/g,function(d){return "٠١٢٣٤٥٦٧٨٩".indexOf(d);}).replace(/[,،\s]/g,"");
     var reading = raw === "" ? null : Math.round(+raw); /* الرقم المدخل يتحفظ زي ما هو بالظبط */
-    var info = { line:line, reading:reading, last: line ? prodLastToday(line) : null, hourly:null, expected:null, eff:null, diff:null, blocked:false, isBase:false, isReset:false, elapsedMin:null };
+    var __lastAny = line ? prodLast(line) : null;
+    var __last = line ? (prodLastToday(line) || (__lastAny && (hourEndOf(Date.now())-hourEndOf(__lastAny.at))<=7200000 ? __lastAny : null)) : null;
+    var info = { line:line, reading:reading, last: __last, hourly:null, expected:null, eff:null, diff:null, blocked:false, isBase:false, isReset:false, elapsedMin:null };
     if(!line || reading === null || isNaN(reading) || reading < 0) return info;
     if(!info.last){ info.isBase = true; return info; }
     var __attrMin = Math.round((hourEndOf(Date.now()) - hourEndOf(info.last.at)) / 60000);
