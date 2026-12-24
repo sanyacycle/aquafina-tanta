@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-23-12" />
+<meta name="app-version" content="2026-12-24-1" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-23-12";
+(function(){var V="2026-12-24-1";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1942,10 +1942,23 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   function uuid(){ if(window.crypto && crypto.randomUUID) return crypto.randomUUID(); return "aqf-" + Date.now() + "-" + Math.random().toString(16).slice(2) + "-" + Math.random().toString(16).slice(2); }
   function renderSyncStatus(msg){
     if(msg) syncLastMsg = msg;
-    var el = document.getElementById("sheetSyncStatus"); if(!el) return;
     var q = syncQueue().length, hasTok = !!sheetToken();
-    el.innerHTML = "<b>حالة الشيت:</b> " + esc(syncLastMsg || (hasTok ? "الرمز محفوظ على الجهاز." : "لسه مفيش رمز — الصق رمز دورك فوق."))
+    var el = document.getElementById("sheetSyncStatus");
+    if(el) el.innerHTML = "<b>حالة الشيت:</b> " + esc(syncLastMsg || (hasTok ? "الرمز محفوظ على الجهاز." : "لسه مفيش رمز — الصق رمز دورك فوق."))
       + (q ? " · <b>pending: " + q + "</b> حدث مستني يتبعت للشيت." : " · مفيش حاجة pending.");
+    var b = document.getElementById("syncBanner");
+    if(!b){ b = document.createElement("div"); b.id = "syncBanner"; b.setAttribute("role","alert");
+      b.style.cssText = "position:fixed;left:10px;right:10px;bottom:10px;z-index:9999;background:#8a1c1c;color:#fff;border-radius:14px;padding:12px 14px;font-size:16px;font-weight:700;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.35)";
+      document.body.appendChild(b); }
+    var loggedIn = false;
+    try{ var _i = JSON.parse(localStorage.getItem("aquafinaIdentity") || "null"); loggedIn = !!(_i && _i.name && _i.role); }catch(e){}
+    if(loggedIn && (!hasTok || q)){
+      b.style.display = "block";
+      b.innerHTML = (!hasTok
+        ? "⚠️ التسجيلات لسه ما وصلتش الإدارة — رمز الشيت مش محطوط على الجهاز ده."
+        : "⚠️ فيه " + q + " تسجيل لسه ما وصلش الشيت.")
+        + ' <button type="button" onclick="showPage(\'account\')" style="margin-inline-start:8px;background:#fff;color:#8a1c1c;border:0;border-radius:10px;padding:6px 14px;font-size:15px;font-weight:800">حط الرمز</button>';
+    } else b.style.display = "none";
   }
   function queueSync(payload){
     var q = syncQueue();
