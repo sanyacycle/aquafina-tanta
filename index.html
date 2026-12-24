@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-24-4" />
+<meta name="app-version" content="2026-12-24-5" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-24-4";
+(function(){var V="2026-12-24-5";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -3733,12 +3733,12 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
 
   function voiceNorm(t){
     return String(t || "")
-      .replace(/[٠-٩]/g, function(d){ return "٠١٢٣٤٥٦٧٨٩".indexOf(d); })
+      .replace(/[٠-٩]/g, function(d){ return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/[۰-۹]/g, function(d){ return "۰۱۲۳۴۵۶۷۸۹".indexOf(d); }).replace(/ـ/g, "")
       .replace(/[ً-ٰٟ]/g, "")
       .replace(/[،,؛:؟?!«»"“”().]/g, " ")
       .replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي");
   }
-  var WORD_NUM = {"صفر":0,"واحد":1,"واحده":1,"اتنين":2,"اثنين":2,"تلاته":3,"ثلاثه":3,"اربعه":4,"خمسه":5,"سته":6,"سبعه":7,"تمانيه":8,"ثمانيه":8,"تسعه":9,"عشره":10,"حداشر":11,"اتناشر":12,"تلتاشر":13,"اربعتاشر":14,"خمستاشر":15,"ستاشر":16,"سبعتاشر":17,"تمانتاشر":18,"تسعتاشر":19,"عشرين":20,"تلاتين":30,"ثلاثين":30,"اربعين":40,"خمسين":50,"ستين":60,"سبعين":70,"تمانين":80,"ثمانين":80,"تسعين":90};
+  var WORD_NUM = {"صفر":0,"واحد":1,"واحده":1,"اتنين":2,"اثنين":2,"تلاته":3,"ثلاثه":3,"اربعه":4,"خمسه":5,"سته":6,"سبعه":7,"تمانيه":8,"ثمانيه":8,"تسعه":9,"عشره":10,"حداشر":11,"اتناشر":12,"تلتاشر":13,"اربعتاشر":14,"خمستاشر":15,"ستاشر":16,"سبعتاشر":17,"تمانتاشر":18,"تسعتاشر":19,"عشرين":20,"تلاتين":30,"ثلاثين":30,"اربعين":40,"خمسين":50,"ستين":60,"سبعين":70,"تمانين":80,"ثمانين":80,"تسعين":90,"واحدة":1,"اثنتين":2,"تلات":3,"ثلاث":3,"اربع":4,"خمس":5,"ست":6,"سبع":7,"تمان":8,"تسع":9,"عشر":10,"احدعشر":11,"اتنعشر":12,"خمستعشر":15,"عشرون":20,"ثلاثون":30,"اربعون":40,"خمسون":50,"ستون":60,"سبعون":70,"ثمانون":80,"تسعون":90,"ميه":100,"مائه":100,"مية":100};
   /* تحويل الأرقام المكتوبة بالحروف («خمسة وتلاتين») لأرقام («35») عشان التحليل يبقى بسيط */
   function spokenNumsToDigits(text){
     var toks = voiceNorm(text).split(/\s+/).filter(Boolean);
@@ -3793,19 +3793,19 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     /* ملحوظة: ذكر المرفق لوحده مش بيعلّم «مخطط» — القرار بييجي من بحث السكيدول تحت:
        لقاها مخططة النهاردة → مخطط تلقائي (autoPlanned)، ملقاش → مش مخطط */
     /* من الساعة كذا للساعة كذا */
-    var tm = t.match(/من\s*(?:الساعه|الساعة)?\s*(\d{1,2})(?:(?:\s*[:و]\s*|\s+)(\d{1,2}))?\s*(صباحا|مساء|ظهرا|ليلا|الصبح|الضهر|المغرب)?\s*(?:للساعه|للساعة|لحد|الى|إلى|لـ|ل|-)\s*(?:الساعه|الساعة)?\s*(\d{1,2})(?:(?:\s*[:و]\s*|\s+)(\d{1,2}))?\s*(صباحا|مساء|ظهرا|ليلا|الصبح|الضهر|المغرب)?/);
+    var tm = t.match(/من\s*(?:الساعه)?\s*(\d{1,2})(?:\s*[:]\s*(\d{1,2})|\s+و\s*(نص|ربع|تلت)|\s+(\d{1,2}))?\s*(صباحا|مساء|ظهرا|ليلا|الصبح|الضهر|المغرب)?\s*(?:للساعه|لحد|الي|الى|ل)\s*(?:الساعه)?\s*(\d{1,2})(?:\s*[:]\s*(\d{1,2})|\s+و\s*(نص|ربع|تلت)|\s+(\d{1,2}))?\s*(صباحا|مساء|ظهرا|ليلا|الصبح|الضهر|المغرب)?/);
     if(tm){
-      p.startH = +tm[1]; p.startM = tm[2] ? +tm[2] : 0;
-      p.endH = +tm[4]; p.endM = tm[5] ? +tm[5] : 0;
+      p.startH = +tm[1]; p.startM = tm[2] ? +tm[2] : (tm[3] ? (tm[3]==="نص"?30:tm[3]==="ربع"?15:20) : (tm[4] ? +tm[4] : 0));
+      p.endH = +tm[6]; p.endM = tm[7] ? +tm[7] : (tm[8] ? (tm[8]==="نص"?30:tm[8]==="ربع"?15:20) : (tm[9] ? +tm[9] : 0));
       function toMin(h, m, mer){ var hh = h % 24; if((mer === "مساء" || mer === "ليلا" || mer === "المغرب") && hh < 12) hh += 12; if(mer === "صباحا" && hh === 12) hh = 0; return hh * 60 + m; }
-      var d = toMin(p.endH, p.endM, tm[6] || tm[3]) - toMin(p.startH, p.startM, tm[3]);
+      var d = toMin(p.endH, p.endM, tm[10] || tm[5]) - toMin(p.startH, p.startM, tm[5]);
       d = ((d % 1440) + 1440) % 1440;
       if(d > 0) p.durationMins = d;
     }
     /* مدة صريحة: «35 دقيقة» / «ساعة ونص» / «نص ساعة» / «ساعتين» */
     if(p.durationMins === null){
-      var dm = t.match(/(\d{1,3})\s*(دقيقه|دقايق|دقيقة)/);
-      var hm = t.match(/(\d{1,2})\s*(ساعه|ساعة|ساعات)/);
+      var dm = t.match(/(\d{1,3})\s*(دقيقه|دقايق|دقيقة|دقائق|دقيقتين)/) || t.match(/(?:لمده|مدة|مده)\s*(\d{1,3})(?![0-9])/) || t.match(/(?:وقفنا|وقفت|وقف|توقفنا|توقف|واقفين|واقف)\s+(?:حوالي\s+|تقريبا\s+)?(\d{1,3})\s*(?:دقيقه|دقايق|دقيقة|دقائق)?(?=\s|$)/);
+      var hm = t.match(/(\d{1,2})\s*(ساعه|ساعة|ساعات|سعاه)/);
       var mins = null;
       if(dm) mins = +dm[1];
       if(hm){
@@ -3814,14 +3814,18 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         if(/ونص/.test(after)) hv += 30; else if(/وربع/.test(after)) hv += 15; else if(/وتلت/.test(after)) hv += 20; else if(/الا ربع/.test(after)) hv -= 15;
         mins = (mins === null ? hv : mins + hv);
       }
+      if(mins === null && /دقيقتين/.test(t)) mins = 2;
       if(mins === null && /ساعتين/.test(t)) mins = 120;
+      if(mins === null && /تلت ساعه|ثلث ساعه/.test(t)) mins = 20;
+      if(mins === null && /ساعه الا ربع/.test(t)) mins = 45;
+      if(mins === null && /ساعه وربع/.test(t)) mins = 75;
       if(mins === null && /ساعه ونص|ساعة ونص/.test(t)) mins = 90;
       if(mins === null && /نص ساعه|نص ساعة/.test(t)) mins = 30;
       if(mins === null && /ربع ساعه|ربع ساعة/.test(t)) mins = 15;
       if(mins !== null && mins > 0) p.durationMins = mins;
     }
     /* الماكينة — مطابقة مع أسماء ماكينات الخطوط كلها (بالعربي زي ما المشغل بيقولها) */
-    var syn = [[/فحص ال?ليبل|ليبل.*فحص/, "جهاز فحص الليبل"], [/التعبيه|التعبئه|التعبئة|ماكينه التعبيه|الغطا بيقع|الغطاء بيقع/, "الفلر"], [/الليبلر|الليبل/, (operatorLockedLine()==="6" ? "الليبل" : operatorLockedLine()==="4" ? "الليبل الخارجيه" : "الليبل القديمه")], [/الفيلر/, "الفلر"], [/النفاخه|النفاخة/, "النفخ"], [/الاسترتش/, "ماكينه الاستريتش"], [/البيكر|البكر/, "البيكر"], [/الكستر/, "ماكينه الكيستر"], [/الكيستر/, "ماكينه الكيستر"], [/البالتايزر|الباليتايزر/, "الباليتيزر"], [/الشيكمات|الهويفت/, "جهاز فحص الزجاج المليان"], [/السيليف|السليف/, "السيليف"], [/البري فور|البريفورم/, "البريفور فيدر"], [/الكاب فيدر|قادوس الكبسول/, "الكاب فيدر"]];
+    var syn = [[/كرتون ال?غلق|كارتون ال?غلق|غلق ال?كرتون|غلق ال?كارتون|ماكينه الغلق|الغلق/, "ماكينه غلق الكارتون"], [/كرتون ال?فتح|فتح ال?كرتون/, "ماكينه فتح الكرتون"], [/فحص ال?ليبل|ليبل.*فحص/, "جهاز فحص الليبل"], [/ال?اوكمي|ال?اوكمى|اوكمي/, "الاوكمي"], [/ال?نفخ|النفاخ/, "النفخ"], [/ال?استريتش|ال?استرتش/, "ماكينه الاستريتش"], [/ال?باليتيزر|البالتايزر|الباليتايزر|رصاصه|الرص/, "الباليتيزر"], [/ال?طبالي|طبالي/, "جهاز الطبالي"], [/ال?ليزر|الكود/, "الليزر"], [/ال?شرنك|الشيرنك/, "الشرنك"], [/التعبيه|التعبئه|التعبئة|ماكينه التعبيه|الغطا بيقع|الغطاء بيقع/, "الفلر"], [/الليبلر|الليبل/, (operatorLockedLine()==="6" ? "الليبل" : operatorLockedLine()==="4" ? "الليبل الخارجيه" : "الليبل القديمه")], [/الفيلر/, "الفلر"], [/النفاخه|النفاخة/, "النفخ"], [/الاسترتش/, "ماكينه الاستريتش"], [/البيكر|البكر/, "البيكر"], [/الكستر/, "ماكينه الكيستر"], [/الكيستر/, "ماكينه الكيستر"], [/البالتايزر|الباليتايزر/, "الباليتيزر"], [/الشيكمات|الهويفت/, "جهاز فحص الزجاج المليان"], [/السيليف|السليف/, "السيليف"], [/البري فور|البريفورم/, "البريفور فيدر"], [/الكاب فيدر|قادوس الكبسول/, "الكاب فيدر"]];
     var tn = t;
     syn.forEach(function(s){ if(s[0].test(tn) && !p.machineName) p.machineName = s[1]; });
     if(!p.machineName){
@@ -3866,6 +3870,18 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     return p;
   }
 
+
+  /* اختيار أفضل بديل سمعه المتصفح: اللي النموذج يفهم منه ماكينة ومدة وخط أكتر */
+  function bestTranscript(result){
+    var best = result[0] ? result[0].transcript : "", bestScore = -1;
+    for(var i=0;i<result.length;i++){
+      var tx = result[i].transcript || "";
+      var q = parseVoiceText(tx);
+      var score = (q.machineName?3:0) + (q.durationMins?3:0) + (q.line?1:0) + (q.intent==="close"?2:0) + (result[i].confidence||0);
+      if(score > bestScore){ bestScore = score; best = tx; }
+    }
+    return best;
+  }
   function fmtClock(h, m){ return (h<10?"0":"")+h + ":" + ((m||0)<10?"0":"")+(m||0); }
   function renderVoiceParsed(){
     var txt = $("voiceTranscript").value.trim();
@@ -3924,11 +3940,11 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(SR){
       try{
         var rec = new SR();
-        rec.lang = "ar-EG"; rec.interimResults = true; rec.continuous = true;
+        rec.lang = "ar-EG"; rec.interimResults = true; rec.continuous = true; try{ rec.maxAlternatives = 5; }catch(e){}
         rec.onresult = function(ev){
           var interim = "";
           for(var i = ev.resultIndex; i < ev.results.length; i++){
-            if(ev.results[i].isFinal) voiceState.finalText += (voiceState.finalText ? " " : "") + ev.results[i][0].transcript;
+            if(ev.results[i].isFinal) voiceState.finalText += (voiceState.finalText ? " " : "") + bestTranscript(ev.results[i]);
             else interim += ev.results[i][0].transcript;
           }
           $("voiceTranscript").value = (voiceState.finalText + (interim ? " " + interim : "")).trim();
@@ -4053,6 +4069,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         var sd = new Date(); sd.setHours(p.startH % 24, p.startM || 0, 0, 0);
         var ed = new Date(); ed.setHours(p.endH % 24, p.endM || 0, 0, 0);
         if(ed.getTime() <= sd.getTime()) ed.setTime(ed.getTime() + 24*3600000);
+        /* «من 3 إلى 4» ودلوقتي العصر = 15:00–16:00، مش الفجر */
+        if(p.startH < 12 && sd.getTime() + 12*3600000 <= now + 3600000){ sd.setTime(sd.getTime() + 12*3600000); ed.setTime(ed.getTime() + 12*3600000); }
+        if(ed.getTime() > now + 3600000){ sd.setTime(sd.getTime() - 24*3600000); ed.setTime(ed.getTime() - 24*3600000); }
         startedAt = sd.getTime(); returnedAt = ed.getTime();
       } else { returnedAt = now; startedAt = now - manualMins * 60000; }
       status = "done";
@@ -4151,7 +4170,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(p.utility && p.scheduleFound === false) html += '<span class="p-chip miss">بحث السكيدول: مفيش مخطط النهاردة على ' + esc(p.utility) + ' — مش هيتعلّم مخطط</span>';
     if(p.machineName && !(p.planned && p.utility)) html += '<span class="p-chip ok">الماكينة: ' + esc(p.machineName) + '</span>';
     if(p.startH !== null && p.endH !== null) html += '<span class="p-chip ok">من الساعة ' + fmtClock(p.startH, p.startM) + ' للساعة ' + fmtClock(p.endH, p.endM) + '</span>';
-    if(p.durationMins) html += '<span class="p-chip ok">المدة: ' + fmtDur(p.durationMins * 60000) + ' — هيتسجل ويتقفل بيها على طول</span>';
+    if(p.durationMins){ var _now=new Date(), _st=new Date(_now.getTime()-p.durationMins*60000);
+      html += '<span class="p-chip ok">المدة: ' + fmtDur(p.durationMins * 60000) + ' — من ' + fmtTime(_st.getTime()) + ' لحد ' + fmtTime(_now.getTime()) + '، وتتوزع على الساعات</span>'; }
     if(p.fault) html += '<span class="p-chip ok">العطل: ' + esc(p.fault) + '</span>';
     if(p.needs) html += '<span class="p-chip plan">محتاج: ' + esc(p.needs) + ' — هتظهر شارة للصيانة</span>';
     if(p.fixedBy) html += '<span class="p-chip ok">اتصلح بواسطة الفني: ' + esc(p.fixedBy) + '</span>';
@@ -4252,11 +4272,11 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(SR){
       try{
         var rec = new SR();
-        rec.lang = "ar-EG"; rec.interimResults = true; rec.continuous = true;
+        rec.lang = "ar-EG"; rec.interimResults = true; rec.continuous = true; try{ rec.maxAlternatives = 5; }catch(e){}
         rec.onresult = function(ev){
           var interim = "";
           for(var i = ev.resultIndex; i < ev.results.length; i++){
-            if(ev.results[i].isFinal) opState.finalText += (opState.finalText ? " " : "") + ev.results[i][0].transcript;
+            if(ev.results[i].isFinal) opState.finalText += (opState.finalText ? " " : "") + bestTranscript(ev.results[i]);
             else interim += ev.results[i][0].transcript;
           }
           opState.text = (opState.finalText + (interim ? " " + interim : "")).trim();
@@ -4414,6 +4434,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         var sd = new Date(); sd.setHours(p.startH % 24, p.startM || 0, 0, 0);
         var ed = new Date(); ed.setHours(p.endH % 24, p.endM || 0, 0, 0);
         if(ed.getTime() <= sd.getTime()) ed.setTime(ed.getTime() + 24*3600000);
+        /* «من 3 إلى 4» ودلوقتي العصر = 15:00–16:00، مش الفجر */
+        if(p.startH < 12 && sd.getTime() + 12*3600000 <= now + 3600000){ sd.setTime(sd.getTime() + 12*3600000); ed.setTime(ed.getTime() + 12*3600000); }
+        if(ed.getTime() > now + 3600000){ sd.setTime(sd.getTime() - 24*3600000); ed.setTime(ed.getTime() - 24*3600000); }
         startedAt = sd.getTime(); returnedAt = ed.getTime();
       } else { returnedAt = now; startedAt = now - manualMins * 60000; }
       status = "done";
@@ -4691,7 +4714,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(!SR){ prodSetVoiceStatus("التعرف على الكلام مش متاح في المتصفح ده — اكتب قراءة العداد في الخانة بإيدك"); return; }
     try{
       var rec = new SR();
-      rec.lang = "ar-EG"; rec.interimResults = true; rec.continuous = true;
+      rec.lang = "ar-EG"; rec.interimResults = true; rec.continuous = true; try{ rec.maxAlternatives = 5; }catch(e){}
       prodState.finalText = "";
       rec.onresult = function(ev){
         var interim = "";
@@ -4935,6 +4958,21 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   var ydayView = "day";
   var tdayView = "day";
+
+  function faultInterval(f){
+    var start = +f.startedAt || 0;
+    var end = f.returnedAt ? +f.returnedAt : (f.manualMins ? start + f.manualMins*60000 : Date.now());
+    if(f.manualMins && f.returnedAt) start = Math.min(start, end - f.manualMins*60000);
+    if(end < start) end = start;
+    return { start:start, end:end };
+  }
+  /* توزيع دقائق العطل على الساعات: وقف 35د واتقال 14:10 يبدأ 13:35
+     فيتحسب 25د في ساعة 13 و10د في ساعة 14 — كل ساعة تاخد نصيبها بس */
+  function faultMinsInWindow(f, from, to){
+    var iv = faultInterval(f);
+    var a = Math.max(iv.start, from), b = Math.min(iv.end, to);
+    return b > a ? Math.round((b - a) / 60000) : 0;
+  }
   function windowCardHTML(line, from, to, showHours, totalLabel){
     var prod = 0, has = false, lastHe = 0, lastEntry = null;
     normalizeHourly();
@@ -4954,8 +4992,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       for(var hh = from + 3600000; hh <= cap; hh += 3600000){
         var ee = byHe[hh];
         var isLast = hh === lastHe;
+        var fMins = faults.filter(function(f){ return f.line === line; })
+          .reduce(function(sum, f){ return sum + faultMinsInWindow(f, hh - 3600000, hh); }, 0);
         hourRows += '<div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:4px 0;font-weight:800'
-          + (isLast ? ';background:#e7f7ec;border-radius:8px;padding-inline:8px' : '') + '"><span>قراءة ' + fmtTime(hh) + (isLast ? ' · آخر ساعة اتسجلت ✓' : '') + '</span><b>'
+          + (isLast ? ';background:#e7f7ec;border-radius:8px;padding-inline:8px' : '') + '"><span>قراءة ' + fmtTime(hh) + (isLast ? ' · آخر ساعة اتسجلت ✓' : '') + (fMins ? ' · أعطال ' + fmt(fMins) + ' دقيقة' : '') + '</span><b>'
           + (!ee ? "—" : (ee.hourlyProd === null || ee.hourlyProd === undefined ? fmt(ee.reading) + " بداية" : fmt(ee.hourlyProd))) + '</b></div>';
       }
       if(lastEntry){
@@ -4964,11 +5004,11 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
           + ' · قراءة ' + fmtTime(lastHe) + '</div>' + hourRows;
       }
     }
-    var fl = faults.filter(function(f){ return f.line === line && f.startedAt >= from && f.startedAt < to; })
+    var fl = faults.filter(function(f){ if(f.line !== line) return false; var iv = faultInterval(f); return iv.end > from && iv.start < to; })
       .slice().sort(function(a,b){ return a.startedAt-b.startedAt; });
     var open = fl.filter(function(f){ return f.status !== "done"; }).length;
     var items = fl.map(function(f){
-      var m = durMinsOf(f);
+      var m = faultMinsInWindow(f, from, to);
       return '<li>' + esc(f.machine) + ' — ' + esc(f.title)
         + ' <b>' + (f.status !== "done" ? "مفتوح" : "تم التشغيل") + '</b>'
         + (m !== null && m !== undefined ? ' · ' + fmt(m) + ' دقيقة' : '') + '</li>';
