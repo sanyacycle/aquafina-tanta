@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-24-5" />
+<meta name="app-version" content="2026-12-24-6" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-24-5";
+(function(){var V="2026-12-24-6";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -2098,6 +2098,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
           if(it.counterReading === undefined) it.counterReading = it.counter;
           if(it.production === undefined) it.production = it.hourlyProduction;
           var lk = String(it.line||"").replace("Line ","");
+          var __he = Date.parse(it.hourEnd) || 0;
+          if(!__he || __he <= dayPeriod("yesterday").from) return; /* تجريبي/قديم ما يدخلش */
           if(!HOURLY[lk] || HOURLY[lk].some(function(e){ return e.serverId === it.id; })) return;
           HOURLY[lk].push({ id:prodNextId++, serverId:it.id, syncStatus:"اتسجل في الشيت", line:lk,
             reading:it.counterReading, at:Date.parse(it.hourEnd) || Date.now(), by:it.loggedBy,
@@ -4502,6 +4504,13 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     });
   }
   function prodLast(line){ normalizeHourly(); var a = HOURLY[line] || []; return a.length ? a[a.length-1] : null; }
+  /* النهاردة بس: يوم التشغيل الحالي 08:00–08:00 — القديم والتجريبي ما يظهرش ولا يدخل الحساب */
+  function todayEntries(line){
+    normalizeHourly();
+    var per = dayPeriod("today");
+    return (HOURLY[line] || []).filter(function(e){ var he = hourEndOf(e.at); return he > per.from && he <= per.to; });
+  }
+  function prodLastToday(line){ var a = todayEntries(line); return a.length ? a[a.length-1] : null; }
   /* قاعدة السماح: قراءة على رأس الساعة أو في أول 15 دقيقة بعدها
      بتتحسب على الساعة اللي خلصت (22:10 = ساعة 21-22 ونهاية الوردية الثانية)،
      وبعد 15 دقيقة بتتحسب على الساعة الحالية (22:30 = ساعة 22-23) */
@@ -4537,7 +4546,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var line = prodLine();
     var raw = $("prodReading").value.trim().replace(/[٠-٩]/g,function(d){return "٠١٢٣٤٥٦٧٨٩".indexOf(d);}).replace(/[,،\s]/g,"");
     var reading = raw === "" ? null : Math.round(+raw); /* الرقم المدخل يتحفظ زي ما هو بالظبط */
-    var info = { line:line, reading:reading, last: line ? prodLast(line) : null, hourly:null, expected:null, eff:null, diff:null, blocked:false, isBase:false, isReset:false, elapsedMin:null };
+    var info = { line:line, reading:reading, last: line ? prodLastToday(line) : null, hourly:null, expected:null, eff:null, diff:null, blocked:false, isBase:false, isReset:false, elapsedMin:null };
     if(!line || reading === null || isNaN(reading) || reading < 0) return info;
     if(!info.last){ info.isBase = true; return info; }
     var __attrMin = Math.round((hourEndOf(Date.now()) - hourEndOf(info.last.at)) / 60000);
@@ -4584,7 +4593,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         });
       });
     }
-    if(line && HOURLY[line] && HOURLY[line].length){ var __lastE=prodLast(line); showSavedConfirm(__lastE,persistedHasCounter(line,__lastE.id)); }
+    if(line && todayEntries(line).length){ var __lastE=prodLastToday(line); showSavedConfirm(__lastE,persistedHasCounter(line,__lastE.id)); }
     else { var __cb=$("prodSavedConfirm"); if(__cb) __cb.style.display="none"; }
     /* إحصائيات الخط */
     var statsEl = $("prodStats");
@@ -4594,7 +4603,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         + '<div class="prod-stat"><div class="ps-label">آخر قراءة عداد</div><div class="ps-val">—</div></div>'
         + '<div class="prod-stat"><div class="ps-label">قراءات مسجلة النهاردة</div><div class="ps-val">0</div></div>';
     } else {
-      var L = LINES[line], last = prodLast(line), arr = HOURLY[line];
+      var L = LINES[line], last = prodLastToday(line), arr = todayEntries(line);
       var sumHourly = 0; arr.forEach(function(e){ if(e.hourlyProd !== null && e.hourlyProd !== undefined) sumHourly += e.hourlyProd; });
       statsEl.innerHTML = '<div class="prod-stat"><div class="ps-label">الخط</div><div class="ps-val">' + L.name + ' <small>' + L.sup + '</small></div></div>'
         + '<div class="prod-stat"><div class="ps-label">المفروض على السرعة الحقيقية</div><div class="ps-val">' + fmt(L.realSpeed) + ' <small>' + L.unit + ' / ساعة</small></div></div>'
@@ -4667,7 +4676,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       renderShiftStrips();
       return;
     }
-    var entries = HOURLY[line];
+    var entries = todayEntries(line);
     if(!entries.length){
       listEl.innerHTML = '<div class="empty-board">لسه مفيش قراءات عداد مسجلة على خط ' + line + ' النهاردة — أول قراءة فوق هتبقى نقطة بداية الوردية.</div>';
       sumEl.textContent = "خط " + line + " · " + LINES[line].sup;
@@ -4680,8 +4689,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     listEl.innerHTML = entries.slice().reverse().map(function(e){
       var badge = "";
       if(e.hourlyProd === null || e.hourlyProd === undefined) badge = '<span class="badge b-recv">قراءة بداية الوردية</span>';
-      else if(e.diff >= 0) badge = '<span class="badge b-done">زيادة +' + fmt(e.diff) + ' عن المفروض</span>';
-      else badge = '<span class="badge b-new">عجز ' + fmt(e.diff) + ' عن المفروض</span>';
+      else if(e.diff >= 0) badge = '<span class="badge b-done">الساعة دي +' + fmt(e.diff) + ' عن مفروضها</span>';
+      else badge = '<span class="badge b-new">الساعة دي ' + fmt(e.diff) + ' عن مفروضها</span>';
       return '<article class="prod-entry">'
         + '<div class="pe-top"><span class="pe-hour">' + esc(prodHourLabel(e.at)) + '</span><span class="f-line">خط ' + esc(e.line) + '</span>'
         + (e.reset ? '<span class="badge b-plan">العداد اتصفّر / اتغيّر (reset)</span>' : '')
