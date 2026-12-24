@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-24-1" />
+<meta name="app-version" content="2026-12-24-2" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-24-1";
+(function(){var V="2026-12-24-2";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -940,16 +940,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       <div class="btn-grid" id="idLineBtns"></div>
     </div>
     <div class="id-summary" id="idSummary">املأ الاسم والدور عشان أي تسجيل بعده يتنسب لك لوحده.</div>
-    <div class="id-label">رمز الشيت التجريبي (Token) — مرة واحدة على الجهاز ده</div>
-    <p class="id-hint">الصق الرمز اللي الإدارة ادتهولك لدورك وخطك، ودوس «احفظ وجرّب الاتصال». الرمز بيتحفظ على جهازك بس ومش بيتنشر. من غيره التسجيلات هتفضل <b>pending</b> في طابور على الجهاز ومش هتوصل الشيت. أول ما الاتصال ينجح هتشوف «اتسجل في الشيت».</p>
-    <input type="password" class="text-inp" id="sheetToken" placeholder="الصق رمز الشيت هنا" autocomplete="off" dir="ltr" style="text-align:left" />
-    <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:10px">
-      <button type="button" class="btn-small" id="sheetTokenSave">احفظ وجرّب الاتصال</button>
-      <button type="button" class="btn-small ghosty" id="sheetSyncNow">زامن دلوقتي</button>
-      <button type="button" class="btn-small ghosty" id="sheetTokenClear">امسح الرمز من الجهاز</button>
-    </div>
+    <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn-small" id="sheetSyncNow">زامن دلوقتي</button></div>
     <div class="id-summary" id="sheetSyncStatus" role="status">حالة الشيت: لسه ما اتجربش الاتصال.</div>
-    <p class="id-hint"><b>الشيت التجريبي المنفصل:</b> الأعطال و«اشتغلنا» وقراءات العداد بتتبعت لشيت تجريبي لوحده، ولو النت قطع بتفضل pending في طابور على الجهاز وتتبعت لوحدها بنفس الرقم من غير تكرار. وتبديل الدور هنا من غير باسورد لسه حد تجريبي — الرمز هو اللي بيحدد الاسم والدور والخط على السيرفر.</p>
+    <p class="id-hint"><b>الشيت التجريبي المنفصل:</b> الأعطال و«اشتغلنا» وقراءات العداد بتتبعت لشيت تجريبي لوحده، ولو النت قطع بتفضل pending في طابور على الجهاز وتتبعت لوحدها بنفس الرقم من غير تكرار. الاسم والدور والخط بيتبعتوا من دخولك على طول من غير أي رمز.</p>
   </section>
   <!-- النهاردة وامبارح -->
   <section data-page="home" id="realDaysSec" aria-labelledby="h-realdays" style="margin-top:18px">
@@ -1486,7 +1479,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     <div class="help-box"><h3>الكفاءة</h3>السرعة الحقيقية = سرعة السكيدول ÷ 0.90. بيتخصم المخطط المكتوب (نظافة/صيانة/تعقيم) والمرافق الفعلية الموثقة بس، مش السماح المكتوب ككتلة. يوم التعقيم مفيش نظافة إضافية. Net Efficiency بعد الخصم، وGross Efficiency على 24 ساعة.</div>
     <div class="help-box"><h3>مخطط</h3>تعليم أي وقفة «مخطط» لمهندس إنتاج ومدير إنتاج بس. صيانة لا، مدير صيانة لا، أي حد تاني لا. المخطط بيتقال من الإنتاج نص اليوم أو آخره، مش من المشغل.</div>
     <div class="help-box"><h3>إنتاج الساعة والألارم</h3>قراءة العداد تراكمية، والتطبيق بيحسب إنتاج الساعة من الفرق. إشعار الإنتاج 3 ثوانٍ، المشغل على خطه بس، وفنيو الكهرباء والميكانيكا مش بيوصلهم. الألارم للمهندسين والصيانة والمديرين والتطبيق مفتوح؛ التنبيه والموبايل مقفول محتاج Push Notifications.</div>
-    <div class="help-box"><h3>الشيت والرمز</h3>كل واحد يلصق رمز دوره مرة واحدة في «حسابي» عشان التسجيلات توصل الشيت التجريبي. من غير رمز التسجيلات بتفضل pending على الجهاز. الشيت التجريبي منفصل، وشيت حساب جديد لما الإدارة تقول.</div>
+    <div class="help-box"><h3>الشيت</h3>التسجيلات بتروح الشيت التجريبي لوحدها من غير أي رمز، بالاسم والدور والخط من الدخول. الشيت التجريبي منفصل، وشيت حساب جديد لما الإدارة تقول.</div>
     <div class="help-box"><h3>التثبيت</h3>«حمّل التطبيق من هنا»: أندرويد تثبيت من المتصفح، وآيفون من Safari: مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة. ده تثبيت ويب، مش من متجر.</div>
   </section>
 
@@ -1931,34 +1924,23 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
 
   /* ============ ربط الشيت التجريبي المنفصل (Apps Script) ============
-     الرمز الشخصي على الجهاز بس (localStorage) — مش موجود في الكود المنشور.
+     من غير أي رمز: الاسم والدور والخط من الدخول بيتبعتوا مع كل تسجيل.
      كل حدث له clientEventId ثابت، والطابور بيعيد بنفس الرقم فالسيرفر يمنع التكرار. */
   var SHEET_API_URL = "https://script.google.com/macros/s/AKfycbyMCDy9HwnAzw2CunQrRSGze_6c8hdyfb0ZT2-7d0CXM0YIKfVyIgH7Qct9uXqLdBAZ/exec";
-  var SYNC_QUEUE_KEY = "aquafinaSyncQueueV1", SYNC_TOKEN_KEY = "aquafinaSheetTokenV1";
+  var SYNC_QUEUE_KEY = "aquafinaSyncQueueV1";
+  try{ localStorage.removeItem("aquafinaSheetTokenV1"); }catch(e){}
   var syncFlushing = false, syncLastMsg = "";
-  function sheetToken(){ try{ return localStorage.getItem(SYNC_TOKEN_KEY) || ""; }catch(e){ return ""; } }
   function syncQueue(){ try{ var q = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || "[]"); return Array.isArray(q) ? q : []; }catch(e){ return []; } }
   function saveSyncQueue(q){ try{ localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(q)); }catch(e){} renderSyncStatus(); }
   function uuid(){ if(window.crypto && crypto.randomUUID) return crypto.randomUUID(); return "aqf-" + Date.now() + "-" + Math.random().toString(16).slice(2) + "-" + Math.random().toString(16).slice(2); }
   function renderSyncStatus(msg){
     if(msg) syncLastMsg = msg;
-    var q = syncQueue().length, hasTok = !!sheetToken();
+    var q = syncQueue().length;
     var el = document.getElementById("sheetSyncStatus");
-    if(el) el.innerHTML = "<b>حالة الشيت:</b> " + esc(syncLastMsg || (hasTok ? "الرمز محفوظ على الجهاز." : "لسه مفيش رمز — الصق رمز دورك فوق."))
+    if(el) el.innerHTML = "<b>حالة الشيت:</b> " + esc(syncLastMsg || "المزامنة شغالة من غير رمز.")
       + (q ? " · <b>pending: " + q + "</b> حدث مستني يتبعت للشيت." : " · مفيش حاجة pending.");
     var b = document.getElementById("syncBanner");
-    if(!b){ b = document.createElement("div"); b.id = "syncBanner"; b.setAttribute("role","alert");
-      b.style.cssText = "position:fixed;left:10px;right:10px;bottom:10px;z-index:9999;background:#8a1c1c;color:#fff;border-radius:14px;padding:12px 14px;font-size:16px;font-weight:700;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.35)";
-      document.body.appendChild(b); }
-    var loggedIn = false;
-    try{ var _i = JSON.parse(localStorage.getItem("aquafinaIdentity") || "null"); loggedIn = !!(_i && _i.name && _i.role); }catch(e){}
-    if(loggedIn && (!hasTok || q)){
-      b.style.display = "block";
-      b.innerHTML = (!hasTok
-        ? "⚠️ التسجيلات لسه ما وصلتش الإدارة — رمز الشيت مش محطوط على الجهاز ده."
-        : "⚠️ فيه " + q + " تسجيل لسه ما وصلش الشيت.")
-        + ' <button type="button" onclick="showPage(\'account\')" style="margin-inline-start:8px;background:#fff;color:#8a1c1c;border:0;border-radius:10px;padding:6px 14px;font-size:15px;font-weight:800">حط الرمز</button>';
-    } else b.style.display = "none";
+    if(b) b.style.display = "none";
   }
   function queueSync(payload){
     var q = syncQueue();
@@ -1966,16 +1948,20 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     flushSyncQueue();
   }
   function sheetPost(payload){
-    var tok = sheetToken();
-    if(!tok) return Promise.reject(new Error("no-token"));
+    var who = (typeof currentUser !== "undefined" && currentUser) ? currentUser : {};
+    var body = Object.assign({}, payload, {
+      actorName: who.name || payload.actorName || "",
+      actorRole: who.role || payload.actorRole || "",
+      actorLine: who.line ? ("Line " + who.line) : (payload.actorLine || payload.line || "")
+    });
     return fetch(SHEET_API_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" },
-      body: JSON.stringify(Object.assign({}, payload, { token: tok })), redirect:"follow" })
+      body: JSON.stringify(body), redirect:"follow" })
       .then(function(r){ return r.text(); })
       .then(function(t){ var d; try{ d = JSON.parse(t); }catch(e){ throw new Error("رد غير مفهوم من الشيت"); }
         if(!d.ok) throw new Error(d.error || "الشيت رفض التسجيل"); return d; });
   }
   function flushSyncQueue(){
-    if(syncFlushing || !sheetToken()){ renderSyncStatus(); return Promise.resolve(0); }
+    if(syncFlushing){ renderSyncStatus(); return Promise.resolve(0); }
     var q = syncQueue(); if(!q.length){ renderSyncStatus(); return Promise.resolve(0); }
     syncFlushing = true;
     var chain = Promise.resolve(), sent = 0, firstErr = "";
@@ -1989,7 +1975,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     });
     return chain.then(function(){
       syncFlushing = false;
-      renderSyncStatus(sent ? "اتسجل في الشيت ✓ (" + sent + ")" : ("لسه pending — " + (firstErr === "no-token" ? "محتاج رمز الشيت من صفحة حسابي" : firstErr)));
+      renderSyncStatus(sent ? "اتسجل في الشيت ✓ (" + sent + ")" : ("لسه pending — " + firstErr));
       if(sent) toast("اتسجل في الشيت ✓");
       persistState();
       return sent;
@@ -2048,7 +2034,6 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   var sheetPulledOnce = false;
   function pullFromSheet(){
-    if(!sheetToken()) return Promise.resolve(false);
     return Promise.all([
       sheetPost({ action:"list", limit:100 }).catch(function(){ return null; }),
       sheetPost({ action:"list_hourly_production", limit:100 }).catch(function(){ return null; })
@@ -2116,29 +2101,14 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     });
   }
   function initSheetSync(){
-    var inp = $("sheetToken"); if(!inp) return;
-    if(sheetToken()) inp.placeholder = "الرمز محفوظ على الجهاز — الصق رمز جديد لو عايز تغيّره";
-    $("sheetTokenSave").addEventListener("click", function(){
-      var v = inp.value.trim();
-      if(v){ try{ localStorage.setItem(SYNC_TOKEN_KEY, v); }catch(e){} inp.value = ""; }
-      if(!sheetToken()){ renderSyncStatus("الصق الرمز الأول."); return; }
-      renderSyncStatus("بيجرّب الاتصال بالشيت…");
-      sheetPost({ action:"health" }).then(function(d){
-        renderSyncStatus("الاتصال شغال ✓ دور الرمز: " + (d.actorRole || "—") + " — بيبعت الـpending وبيجيب آخر التسجيلات.");
-        return flushSyncQueue().then(pullFromSheet);
-      }).catch(function(err){ renderSyncStatus("الاتصال ما نجحش: " + String(err && err.message || err) + " — راجع الرمز."); });
-    });
-    $("sheetSyncNow").addEventListener("click", function(){ flushSyncQueue().then(pullFromSheet); });
-    $("sheetTokenClear").addEventListener("click", function(){
-      try{ localStorage.removeItem(SYNC_TOKEN_KEY); }catch(e){}
-      renderSyncStatus("اتمسح الرمز من الجهاز — التسجيلات هتفضل pending لحد ما تحط رمز.");
-    });
+    var btn = $("sheetSyncNow");
+    if(btn) btn.addEventListener("click", function(){ flushSyncQueue().then(pullFromSheet); });
     window.addEventListener("online", function(){ flushSyncQueue().then(pullFromSheet); });
     document.addEventListener("visibilitychange", function(){ if(!document.hidden) pullFromSheet(); });
     window.addEventListener("focus", function(){ pullFromSheet(); });
     setInterval(function(){ if(syncQueue().length) flushSyncQueue(); pullFromSheet(); }, 15000);
     renderSyncStatus();
-    if(sheetToken()) flushSyncQueue().then(pullFromSheet);
+    flushSyncQueue().then(pullFromSheet);
   }
 
   /* ============ أدوات ============ */
@@ -4518,7 +4488,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       +(entry.at>he ? "<br>اتسجلت بعد نهاية الساعة بـ"+Math.round((entry.at-he)/60000)+" دقيقة واتحسبت على الساعة اللي خلصت (سماح أول "+COUNTER_GRACE_MIN+" دقيقة)" : "")
       +"<br>العداد: "+fmt(entry.reading)
       +(entry.hourlyProd===null||entry.hourlyProd===undefined?" · دي قراءة بداية — الإنتاج يتحسب من القراءة الجاية":" · إنتاج الساعة: "+fmt(entry.hourlyProd)+" "+LINES[entry.line].unit)
-      +"<br>"+(entry.syncStatus==="اتسجل في الشيت"?"وصلت الشيت ✓":"على الجهاز — هتوصل الشيت لما رمز الشيت يتحط/الاتصال يرجع");
+      +"<br>"+(entry.syncStatus==="اتسجل في الشيت"?"وصلت الشيت ✓":"على الجهاز — هتوصل الشيت لما الاتصال يرجع");
   }
   function prodHourLabel(ts){
     var e = hourEndOf(ts), s = e - 3600000;

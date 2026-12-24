@@ -5,14 +5,10 @@
  * من تطبيق أكوافينا طنطا وكتابتها في الشيت التجريبي المنفصل أكوافينا طنطا - تجريبي.
  * «المخطط» لا يطلبه المشغل لحظيًا؛ الإنتاج يقرره في نص اليوم أو آخر اليوم.
  *
- * أمان مهم:
- * - لا توجد أي أسرار أو رموز دخول داخل هذا الملف.
- * - رموز الأشخاص لا تُحفظ هنا؛ تُحفظ بصماتها SHA-256 فقط في Script Properties
- *   تحت المفتاح TOKEN_HASHES_JSON (انظر README).
- * - الدور والاسم والخط يؤخذون من الرمز على السيرفر، وليس من كلام المتصفح.
- * - تعليم وقفة «مخطط» بقرار إنتاج مسموح فقط لمهندس إنتاج/مدير إنتاج.
- * - النشر المقترح: Execute as: Me، وWho has access: Anyone.
- *   لذلك الرمز الشخصي إلزامي لكل كتابة؛ رابط Web App وحده ليس حماية.
+ * من غير رموز (قرار محمد 2026-12-24): الاسم والدور والخط ييجوا من دخول التطبيق،
+ * والسيرفر يتحقق بس إن الدور معروف وإن المشغل على خطه وإن «مخطط» للإنتاج بس.
+ * النشر: Execute as: Me، وWho has access: Anyone — أي حد معاه الرابط يقدر يكتب،
+ * فدي حماية أضعف من الرموز ومقبولة للتجربة بس.
  */
 
 var CONFIG = {
@@ -20,7 +16,7 @@ var CONFIG = {
   SHEET_NAME: 'تسجيلات المشغلين',
   PRODUCTION_SHEET_NAME: 'قراءات العداد بالساعة',
   TIME_ZONE: 'Africa/Cairo',
-  VERSION: '1.2.0-trial',
+  VERSION: '1.3.0-trial-notoken',
   MAX_TEXT: 1000,
   MAX_NOTES: 4000,
   LIST_DEFAULT_LIMIT: 100,
@@ -104,18 +100,16 @@ function doPost(e) {
     if (!action) return json_({ ok: false, error: 'action is required' });
 
     if (action === 'health') {
-      var healthActor = authenticateOptional_(payload.token);
-      return json_(health_(healthActor, !!healthActor));
+      return json_(health_(actorFromPayload_(payload, true), true));
     }
+    var actor = actorFromPayload_(payload, false);
     if (action === 'self_test') {
-      var testActor = authenticate_(payload.token);
-      requireRole_(testActor, ROLES);
-      return json_(selfTest_(payload, testActor));
+      requireRole_(actor, ROLES);
+      return json_(selfTest_(payload, actor));
     }
 
-    var actor = authenticate_(payload.token);
     if (actor.role === 'مراقب سيستم' && ['list', 'list_hourly_production', 'production_notice'].indexOf(action) < 0) {
-      throw httpError_('monitor token is read-only', 403);
+      throw httpError_('monitor role is read-only', 403);
     }
 
     var result;
@@ -166,8 +160,8 @@ function health_(actor, detailed) {
     version: CONFIG.VERSION,
     serverTime: new Date().toISOString(),
     timeZone: CONFIG.TIME_ZONE,
-    authConfigured: !!getTokenMap_(),
-    writesRequireToken: true
+    authConfigured: false,
+    writesRequireToken: false
   };
   if (!detailed) return out;
 
@@ -185,7 +179,7 @@ function health_(actor, detailed) {
   out.productionHeadersOk = productionSheet ? productionHeadersOk_(productionSheet) : false;
   out.productionNoticeDurationMs = PRODUCTION_NOTICE_DURATION_MS;
   out.productionNoticeExcludedRoles = PRODUCTION_NOTICE_EXCLUDED_ROLES;
-  out.ok = out.headersOk && out.authConfigured;
+  out.ok = out.headersOk;
   return out;
 }
 
@@ -193,7 +187,7 @@ function health_(actor, detailed) {
 function selfTest_(payload, actor) {
   var sample = payload.sample || {};
   var checks = [];
-  checks.push({ name: 'authenticated', ok: true, role: actor.role });
+  checks.push({ name: 'actor_from_login', ok: true, role: actor.role });
   checks.push({ name: 'planned_decision_permission', ok: canDecidePlanned_(actor) });
   if (sample.action === 'register') {
     validateRegistration_(sample, actor, true);
@@ -383,7 +377,7 @@ function coming_(payload, actor) {
   if (values[COL.RESTARTED_AT - 1]) return { ok: true, alreadyClosed: true, id: id, row: row };
 
   // لا يوجد عمود مخصص لـ«جاي لك» في الشيت الحالي، فنحفظها علامة منظمة في الملاحظات
-  // وتقرأها list_ لعرض آخر شخص جاي. الاسم من الرمز، لا من المتصفح.
+  // وتقرأها list_ لعرض آخر شخص جاي. الاسم من دخول التطبيق.
   var marker = '[coming:' + actor.name + '@' + new Date().toISOString() + ']';
   var notes = String(values[COL.NOTES - 1] || '');
   if (notes.indexOf('event:' + clientEventId) >= 0) {
@@ -550,9 +544,9 @@ function validateHourlyProduction_(payload, actor) {
   var clientEventId = cleanId_(payload.clientEventId || id);
   var line = cleanText_(payload.line || (actor && actor.line), 20);
   if (LINES.indexOf(line) < 0) throw httpError_('line must be Line 4, Line 5, Line 6, or Line 8', 400);
-  // قراءة العداد من المشغل على خطه فقط؛ ولو الرمز مربوط بخط لا يستطيع الكتابة لغيره.
+  // قراءة العداد من المشغل على خطه فقط؛ والمشغل مربوط بخط دخوله لا يكتب لغيره.
   if (actor && actor.role === 'مشغل' && !actor.line) {
-    throw httpError_('operator token must be bound to one line', 403);
+    throw httpError_('operator must have one line', 403);
   }
   enforceActorLine_(actor, line);
 
@@ -841,46 +835,24 @@ function findPreviousProduction_(sheet, line, operatingDay, hourEnd) {
   return best;
 }
 
-/* ---------------- Auth: رموز أشخاص، والبصمات فقط على السيرفر ---------------- */
+/* ---------------- Actor: من دخول التطبيق، من غير رمز ---------------- */
 
-function getTokenMap_() {
-  try {
-    var raw = PropertiesService.getScriptProperties().getProperty('TOKEN_HASHES_JSON');
-    if (!raw) return null;
-    var parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : null;
-  } catch (err) {
-    return null;
+function actorFromPayload_(payload, lenient) {
+  var role = cleanText_(payload.actorRole || payload.role || '', 60);
+  var name = cleanText_(payload.actorName || payload.name || payload.loggedBy || '', 120);
+  var line = cleanText_(payload.actorLine || '', 20);
+  if (line && LINES.indexOf(line) < 0 && /^[0-9]+$/.test(line)) line = 'Line ' + line;
+  if (LINES.indexOf(line) < 0) line = '';
+  if (!role) {
+    // طابور قديم اتسجل قبل إلغاء الرمز: كمّل بهوية افتراضية من خط التسجيل نفسه.
+    role = 'مشغل';
+    if (!line && LINES.indexOf(cleanText_(payload.line || '', 20)) >= 0) line = cleanText_(payload.line, 20);
   }
-}
-
-function authenticate_(token) {
-  var actor = authenticateOptional_(token);
-  if (!actor) throw httpError_('valid personal token is required', 401);
-  return actor;
-}
-
-function authenticateOptional_(token) {
-  token = String(token || '');
-  if (token.length < 12 || token.length > 200) return null;
-  var map = getTokenMap_();
-  if (!map) return null;
-  var hash = sha256Hex_(token);
-  var record = map[hash];
-  if (!record || ROLES.indexOf(record.role) < 0 || !record.name) return null;
-  return {
-    name: cleanText_(record.name, 120),
-    role: record.role,
-    line: LINES.indexOf(record.line) >= 0 ? record.line : ''
-  };
-}
-
-function sha256Hex_(text) {
-  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text), Utilities.Charset.UTF_8);
-  return bytes.map(function (b) {
-    var v = b < 0 ? b + 256 : b;
-    return ('0' + v.toString(16)).slice(-2);
-  }).join('');
+  if (ROLES.indexOf(role) < 0) throw httpError_('unknown role: ' + role, 403);
+  if (!name) name = role;
+  if (role === 'مشغل' && !line && !lenient &&
+      LINES.indexOf(cleanText_(payload.line || '', 20)) >= 0) line = cleanText_(payload.line, 20);
+  return { name: name, role: role, line: line };
 }
 
 function canDecidePlanned_(actor) {
@@ -892,9 +864,9 @@ function requireRole_(actor, roles) {
 }
 
 function enforceActorLine_(actor, line) {
-  // لو الرمز مربوط بخط (مشغل)، لا يستطيع الكتابة/الإغلاق على خط آخر.
+  // المشغل مربوط بخط واحد من دخوله، لا يكتب/يغلق على خط آخر.
   if (actor && actor.line && line && actor.line !== line) {
-    throw httpError_('token is limited to ' + actor.line, 403);
+    throw httpError_('operator is limited to ' + actor.line, 403);
   }
 }
 
