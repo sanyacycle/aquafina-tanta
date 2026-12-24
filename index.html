@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-24-2" />
+<meta name="app-version" content="2026-12-24-3" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-24-2";
+(function(){var V="2026-12-24-3";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1949,6 +1949,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   function sheetPost(payload){
     var who = (typeof currentUser !== "undefined" && currentUser) ? currentUser : {};
+    if(payload && payload.action === "register_hourly_production" && payload.counter === undefined && payload.counterReading !== undefined) payload = Object.assign({}, payload, { counter: payload.counterReading });
     var body = Object.assign({}, payload, {
       actorName: who.name || payload.actorName || "",
       actorRole: who.role || payload.actorRole || "",
@@ -2027,7 +2028,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(!entry.serverId) entry.serverId = uuid();
     entry.syncStatus = "pending";
     queueSync({ action:"register_hourly_production", id:entry.serverId, clientEventId:entry.serverId,
-      line:serverLine(entry.line), counterReading:entry.reading,
+      line:serverLine(entry.line), counter:entry.reading, counterReading:entry.reading,
       previousCounter:(entry.prevReading === null || entry.prevReading === undefined) ? undefined : entry.prevReading,
       hourEnd:new Date(hourEndOf(entry.at)).toISOString(), recordedAt:new Date(entry.at).toISOString(),
       resetConfirmed:!!entry.reset, lowReason:entry.reason || undefined });
@@ -2039,8 +2040,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       sheetPost({ action:"list_hourly_production", limit:100 }).catch(function(){ return null; })
     ]).then(function(res){
       var changed = false;
-      if(res[0] && Array.isArray(res[0].items)){
-        res[0].items.slice().reverse().forEach(function(it){
+      var faultItems = res[0] && (Array.isArray(res[0].items) ? res[0].items : (Array.isArray(res[0].records) ? res[0].records : null));
+      if(faultItems){
+        faultItems.slice().reverse().forEach(function(it){
+          if(it.open === undefined) it.open = !it.restartedAt;
           if(!it.id) return;
           var recent = function(ts){ return ts && (Date.now() - ts) < 86400000; };
           var stoppedTs = Date.parse(it.stoppedAt) || Date.now();
@@ -2084,8 +2087,11 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         });
       }
       sheetPulledOnce = true;
-      if(res[1] && Array.isArray(res[1].items) && typeof HOURLY !== "undefined"){
-        res[1].items.slice().reverse().forEach(function(it){
+      var counterItems = res[1] && (Array.isArray(res[1].items) ? res[1].items : (Array.isArray(res[1].records) ? res[1].records : null));
+      if(counterItems && typeof HOURLY !== "undefined"){
+        counterItems.slice().reverse().forEach(function(it){
+          if(it.counterReading === undefined) it.counterReading = it.counter;
+          if(it.production === undefined) it.production = it.hourlyProduction;
           var lk = String(it.line||"").replace("Line ","");
           if(!HOURLY[lk] || HOURLY[lk].some(function(e){ return e.serverId === it.id; })) return;
           HOURLY[lk].push({ id:prodNextId++, serverId:it.id, syncStatus:"اتسجل في الشيت", line:lk,
