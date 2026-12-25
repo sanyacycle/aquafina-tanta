@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-25-1" />
+<meta name="app-version" content="2026-12-25-2" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-25-1";
+(function(){var V="2026-12-25-2";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1939,9 +1939,16 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   function syncQueue(){ try{ var q = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || "[]"); return Array.isArray(q) ? q : []; }catch(e){ return []; } }
   function saveSyncQueue(q){ try{ localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(q)); }catch(e){} renderSyncStatus(); }
   function uuid(){ if(window.crypto && crypto.randomUUID) return crypto.randomUUID(); return "aqf-" + Date.now() + "-" + Math.random().toString(16).slice(2) + "-" + Math.random().toString(16).slice(2); }
+  function syncDueCount(){
+    return syncQueue().filter(function(x){
+      /* قراءة عداد اتكتبت قبل نهاية ساعتها بأكتر من 15 دقيقة: السيرفر بيرفضها لحد ما يقرب معادها، فدي مش عطل إرسال */
+      if(x.action === "register_hourly_production" && x.hourEnd && Date.parse(x.hourEnd) > Date.now() + 15*60000) return false;
+      return true;
+    }).length;
+  }
   function renderSyncStatus(msg){
     if(msg) syncLastMsg = msg;
-    var q = syncQueue().length;
+    var q = syncDueCount();
     var el = document.getElementById("sheetSyncStatus");
     if(el) el.innerHTML = "<b>حالة الشيت:</b> " + esc(syncLastMsg || "المزامنة شغالة من غير رمز.")
       + (q ? " · <b>pending: " + q + "</b> حدث مستني يتبعت للشيت." : " · مفيش حاجة pending.");
@@ -1968,7 +1975,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       .then(function(r){ if(_to) clearTimeout(_to); return r; }, function(e){ if(_to) clearTimeout(_to); throw e; })
       .then(function(r){ return r.text(); })
       .then(function(t){ var d; try{ d = JSON.parse(t); }catch(e){ throw new Error("رد غير مفهوم من الشيت"); }
-        if(!d.ok) throw new Error(d.error || "الشيت رفض التسجيل"); return d; });
+        if(!d.ok){ var _e = new Error(d.error || "الشيت رفض التسجيل"); _e.data = d; throw _e; } return d; });
   }
   function flushSyncQueue(){
     if(syncFlushing){ renderSyncStatus(); return Promise.resolve(0); }
@@ -1977,10 +1984,25 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var chain = Promise.resolve(), sent = 0, firstErr = "";
     q.slice().forEach(function(payload){
       chain = chain.then(function(){
+        if(payload.action === "register_hourly_production" && payload.hourEnd && Date.parse(payload.hourEnd) > Date.now() + 15*60000) return; /* لسه بدري عليها، هتتبعت لوحدها لما يقرب معادها */
         return sheetPost(payload).then(function(){
           sent++; saveSyncQueue(syncQueue().filter(function(x){ return x.clientEventId !== payload.clientEventId; }));
           markSynced(payload);
-        }).catch(function(err){ if(!firstErr) firstErr = String(err && err.message || err); });
+        }).catch(function(err){
+          var d = err && err.data;
+          if(d && d.duplicateOpen && d.existingId){
+            /* نفس الماكينة عليها عطل مفتوح أصلًا على الشيت: اربط العطل المحلي بيه بدل ما الطابور يعلّق للأبد */
+            faults.forEach(function(f){ if(f.serverId === payload.id){ f.serverId = d.existingId; f.syncStatus = "اتسجل في الشيت"; } });
+            saveSyncQueue(syncQueue().filter(function(x){ return x.clientEventId !== payload.clientEventId; }));
+            sent++; return;
+          }
+          if(d && /registration not found/.test(String(d.error || "")) && payload.action !== "register"){
+            /* إغلاق/جاي لك لعطل مش موجود على الشيت أصلًا: عمره ما هيوصل، شيله من الطابور بدل تعليق البانر */
+            saveSyncQueue(syncQueue().filter(function(x){ return x.clientEventId !== payload.clientEventId; }));
+            return;
+          }
+          if(!firstErr) firstErr = String(err && err.message || err);
+        });
       });
     });
     return chain.then(function(){
@@ -2014,18 +2036,21 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(f.returnedAt && !f.manualMins) syncFaultClose(f);
   }
   function syncFaultClose(f){
-    if(!f || f.baselineSeed || !f.serverId) return;
+    if(!f || f.baselineSeed) return;
+    if(!f.serverId){ syncFaultRegister(f); return; } /* التسجيل نفسه شايل وقت التشغيل */
     f.syncStatus = "pending";
     queueSync({ action:"close", id:f.serverId, clientEventId:f.serverId + "-close",
       restartedAt:new Date(f.returnedAt || Date.now()).toISOString(), fixedBy:f.fixedBy || undefined,
       fault:f.realFault || undefined, manualMinutes:f.manualMins || undefined });
   }
   function syncFaultComing(f){
-    if(!f || f.baselineSeed || !f.serverId) return;
+    if(!f || f.baselineSeed) return;
+    if(!f.serverId) syncFaultRegister(f);
     queueSync({ action:"coming", id:f.serverId, clientEventId:f.serverId + "-coming-" + Date.now() });
   }
   function syncFaultDetails(f){
-    if(!f || f.baselineSeed || !f.serverId) return;
+    if(!f || f.baselineSeed) return;
+    if(!f.serverId) syncFaultRegister(f);
     var part = (f.parts && f.parts.length) ? f.parts[f.parts.length-1] : null;
     queueSync({ action:"update_details", id:f.serverId, clientEventId:f.serverId + "-details-" + Date.now(),
       fault:f.realFault || undefined, needed:f.needs || undefined,
@@ -4094,6 +4119,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       status = "done";
     }
     var machineName = p.utility && !planned ? p.utility : (planned ? p.utility : p.machineName);
+    if(!p.durationMins && faults.some(function(x){ return x.line === p.line && x.machine === machineName && x.status !== "done"; })){
+      toast(machineName + " عليها عطل مفتوح أصلًا — متسجلش مرتين"); return;
+    }
     var isUnknown = !planned && !p.utility && !p.fault;
     faults.unshift({
       id: nextId++, line: p.line, machine: machineName,
@@ -4442,6 +4470,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(!(p.machineName || p.utility)){ toast("النموذج ما عرفش الماكينة من الجملة — قول اسم الماكينة وانت بتتكلم"); return; }
     var planned = !!(p.planned && p.utility && p.scheduleFound === true);
     var machineName = resolveOpMachine(line, p);
+    if(!p.durationMins && faults.some(function(x){ return x.line === line && x.machine === machineName && x.status !== "done"; })){
+      toast(machineName + " مسجلة واقفة أصلًا — لما ترجع قول «اشتغلنا» أو دوس زرارها فوق");
+      clearOpVoice(); renderOpPage(); return;
+    }
     var who = identityReady() ? identityLabel() : ("مشغل خط " + line);
     var now = Date.now(), startedAt = now, returnedAt = null, manualMins = null, status = "new";
     if(p.durationMins){
