@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-24-8" />
+<meta name="app-version" content="2026-12-25-1" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-24-8";
+(function(){var V="2026-12-25-1";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1554,6 +1554,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   </div>
 </div>
 
+<div id="syncBanner" role="alert" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#b91c1c;color:#fff;font-weight:900;padding:14px;border-radius:14px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.35)"></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -1945,7 +1946,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(el) el.innerHTML = "<b>حالة الشيت:</b> " + esc(syncLastMsg || "المزامنة شغالة من غير رمز.")
       + (q ? " · <b>pending: " + q + "</b> حدث مستني يتبعت للشيت." : " · مفيش حاجة pending.");
     var b = document.getElementById("syncBanner");
-    if(b) b.style.display = "none";
+    if(b){ if(q){ b.style.display=""; b.textContent="⚠️ فيه " + q + " تسجيل لسه ما وصلش الإدارة — سيب التطبيق مفتوح والنت شغال وهيتبعت لوحده"; } else b.style.display="none"; }
   }
   function queueSync(payload){
     var q = syncQueue();
@@ -1960,8 +1961,11 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       actorRole: who.role || payload.actorRole || "",
       actorLine: who.line ? ("Line " + who.line) : (payload.actorLine || payload.line || "")
     });
+    var _ctl = (typeof AbortController!=="undefined") ? new AbortController() : null;
+    var _to = _ctl ? setTimeout(function(){ _ctl.abort(); }, 30000) : null;
     return fetch(SHEET_API_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" },
-      body: JSON.stringify(body), redirect:"follow" })
+      body: JSON.stringify(body), redirect:"follow", signal:_ctl?_ctl.signal:undefined })
+      .then(function(r){ if(_to) clearTimeout(_to); return r; }, function(e){ if(_to) clearTimeout(_to); throw e; })
       .then(function(r){ return r.text(); })
       .then(function(t){ var d; try{ d = JSON.parse(t); }catch(e){ throw new Error("رد غير مفهوم من الشيت"); }
         if(!d.ok) throw new Error(d.error || "الشيت رفض التسجيل"); return d; });
@@ -1984,6 +1988,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       renderSyncStatus(sent ? "اتسجل في الشيت ✓ (" + sent + ")" : ("لسه pending — " + firstErr));
       if(sent) toast("اتسجل في الشيت ✓");
       persistState();
+      if(syncQueue().length && sent) setTimeout(flushSyncQueue, 500);
       return sent;
     });
   }
@@ -2038,8 +2043,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       hourEnd:new Date(hourEndOf(entry.at)).toISOString(), recordedAt:new Date(entry.at).toISOString(),
       resetConfirmed:!!entry.reset, lowReason:entry.reason || undefined });
   }
-  var sheetPulledOnce = false;
+  var sheetPulledOnce = false, pullRunning = false;
   function pullFromSheet(){
+    if(pullRunning) return Promise.resolve(false);
+    pullRunning = true;
     return Promise.all([
       sheetPost({ action:"list", limit:100 }).catch(function(){ return null; }),
       sheetPost({ action:"list_hourly_production", limit:100 }).catch(function(){ return null; })
@@ -2110,8 +2117,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         });
       }
       if(changed){ persistState(); renderBoard(); renderLines(); if(typeof renderOpPage==="function") renderOpPage(); if(typeof renderProduction==="function") renderProduction(); }
+      pullRunning = false;
       return changed;
-    });
+    }).catch(function(){ pullRunning = false; return false; });
   }
   function initSheetSync(){
     var btn = $("sheetSyncNow");
