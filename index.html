@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-14" />
+<meta name="app-version" content="2026-12-26-15" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-14";
+(function(){var V="2026-12-26-15";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1779,7 +1779,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
      البحث التلقائي في السكيدول مش قرار من اللي بيبلّغ: هو بيتبع القايمة اللي ظبطها الدوران دول بس */
   var PLANNED_ROLES = ["مالك التطبيق","مهندس إنتاج","مدير إنتاج"];
   var EDIT_FAULT_ROLES = ["مالك التطبيق","مهندس إنتاج","مهندس صيانة","مدير إنتاج","مدير صيانة","مدير مصنع","مدير P&S"];
-  function canEditFault(){ return EDIT_FAULT_ROLES.indexOf(currentUser.role) !== -1; }
+  function ownerUnlocked(){ try{ return sessionStorage.getItem("aqOwnerUnlock")==="1"; }catch(e){ return false; } }
+  function canEditFault(){ if(currentUser.role==="مالك التطبيق") return ownerUnlocked(); return EDIT_FAULT_ROLES.indexOf(currentUser.role) !== -1; }
   function isOwner(){ return currentUser.role === "مالك التطبيق"; }
   /* كل واحد يفتح على صفحته بس: المشغل صفحته وخطه واسمه، وكل دور يشوف صفحاته المسموحة بس */
   var ROLE_PAGES = {
@@ -3178,6 +3179,17 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   function renderOwnerPanel(){
     var el=$("ownerPanel"); if(!el) return;
     if(!isOwner()){ el.innerHTML='<div class="empty-board">اللوحة دي لمالك التطبيق بس</div>'; return; }
+    if(!ownerUnlocked()){
+      el.innerHTML='<div class="empty-board" style="text-align:right"><b>🔐 كود المالك</b><br>'
+        +'<input type="password" inputmode="numeric" maxlength="4" class="mini-inp" id="ownerCodeInp" placeholder="اكتب كود المالك" style="margin:10px 0" />'
+        +'<br><button type="button" class="btn-small" id="ownerCodeBtn">فتح لوحة التحكم</button>'
+        +'<div id="ownerCodeErr" style="color:#b91c1c;font-weight:900;margin-top:8px"></div></div>';
+      $("ownerCodeBtn").addEventListener("click",function(){
+        if($("ownerCodeInp").value.trim()==="2627"){ try{sessionStorage.setItem("aqOwnerUnlock","1");}catch(e){} renderOwnerPanel(); renderBoard(); toast("اتفتحت لوحة تحكم المالك 👑"); }
+        else $("ownerCodeErr").textContent="الكود مش صح";
+      });
+      return;
+    }
     var per=dayPeriod("today");
     var today=faults.filter(function(f){ return f.startedAt>=per.from-86400000; }).slice(0,30);
     var names={}; faults.forEach(function(f){ if(f.startedBy) names[f.startedBy]=1; if(f.returnedBy) names[f.returnedBy]=1; });
