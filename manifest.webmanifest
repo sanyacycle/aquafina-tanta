@@ -4,11 +4,25 @@
   "description": "متابعة أعطال وإنتاج خطوط أكوافينا طنطا",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./?v=2026-12-23-7",
+  "id": "./",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
   "background_color": "#032a85",
   "theme_color": "#032a85",
+  "prefer_related_applications": false,
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "icon-192.svg",
@@ -24,9 +38,53 @@
     },
     {
       "src": "icon-512.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.svg",
       "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "تسجيل عطل",
+      "short_name": "تسجيل عطل",
+      "url": "./?go=voice",
+      "icons": [
+        {
+          "src": "icon-192.svg",
+          "sizes": "192x192",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "عطل بعد ما يخلص",
+      "short_name": "عطل خلص",
+      "url": "./?go=retro",
+      "icons": [
+        {
+          "src": "icon-192.svg",
+          "sizes": "192x192",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "لوحة الأعطال",
+      "short_name": "الأعطال",
+      "url": "./?go=board",
+      "icons": [
+        {
+          "src": "icon-192.svg",
+          "sizes": "192x192",
+          "type": "image/svg+xml"
+        }
+      ]
     }
   ]
 }
