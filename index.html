@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-11" />
+<meta name="app-version" content="2026-12-26-12" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-11";
+(function(){var V="2026-12-26-12";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1045,8 +1045,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         <span class="voice-timer" id="opTimer" style="display:none">00:00</span>
       </div>
       <div class="op-mic-hint" id="opStatus" style="text-align:center">دوس الميكروفون وقول العطل، زي: «وقفنا على الليبل» أو «الليبل وقف 35 دقيقة»</div>
-      <div id="opVoiceConfirm" style="display:none">
-        <div class="op-transcript empty" id="opTranscript">اللي هتقوله هيظهر هنا…</div>
+      <div id="opVoiceConfirm">
+        <div class="op-transcript empty" id="opTranscript">دوس «اتكلم» وقول العطل — اللي هتقوله هيظهر هنا وانت بتتكلم</div>
         <div class="parsed-box" id="opParsedBox"><div class="parsed-chips" id="opChips"></div></div>
         <div style="display:flex;gap:10px;margin-top:10px">
           <button type="button" class="op-submit" id="opSubmitBtn" disabled style="flex:2">صح — سجّل</button>
@@ -2140,7 +2140,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(!f.serverId) syncFaultRegister(f);
     var part = (f.parts && f.parts.length) ? f.parts[f.parts.length-1] : null;
     queueSync({ action:"update_details", id:f.serverId, clientEventId:f.serverId + "-details-" + Date.now(),
-      fault:f.realFault || undefined, needed:f.needs || undefined,
+      fault:f.realFault || f.title || undefined, needed:f.needs || undefined, voiceText:f.voiceTranscript || undefined,
       spareParts: part ? (part.name + (part.qty ? " ×" + part.qty : "")) : undefined,
       sap: part ? part.sap : undefined, workOrder: part ? part.wo : undefined,
       notes: f.rootCause ? ("السبب الحقيقي: " + f.rootCause) : undefined });
@@ -4116,7 +4116,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       voiceState.timerInt = setInterval(voiceTimerTick, 500); voiceTimerTick();
       voiceSetStatus(recogStarted ? "بيسجل وبيسمع… اتكلم دلوقتي بالمصري عادي" : "بيسجل الصوت… التعرف التلقائي على الكلام مش متاح في المتصفح ده، فاكتب اللي قلته في خانة النص بعد ما تخلص والنموذج هيفهمه", true);
     }
-    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined"){
+    if(!recogStarted && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined"){
+      /* لو التعرف على الكلام شغال، ما نشغّلش تسجيل صوت معاه على نفس الميكروفون — على أندرويد بيخنق التعرف ومفيش نص بيظهر */
       navigator.mediaDevices.getUserMedia({ audio:true }).then(function(stream){
         voiceState.stream = stream;
         try{
@@ -4269,7 +4270,54 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
      - «اشتغلنا» / «اشتغلنا بواسطة الفني هاني» → تقفل المفتوح والمدة تتحسب، ومين صلّح يتسجل
      المخطط لسه قرار السكيدول: parseVoiceText بيدوّر في مخطط النهاردة لوحده */
   var opState = { recording:false, rec:null, recog:null, chunks:[], stream:null, timerInt:null, startedAt:0,
-                  finalText:"", text:"", audioUrl:"", photoUrl:"", expectTech:false, lastClosedId:null };
+                  finalText:"", text:"", audioUrl:"", photoUrl:"", expectTech:false, lastClosedId:null, liveFaultId:null };
+  /* العطل يتفتح من أول دوسة «اتكلم»: «اشتغلنا» ظاهرة من البداية والمدة بتعد
+     وهو بيشرح براحته مرة واتنين، لحد ما يدوس «اشتغلنا» فتتقفل المدة. */
+  function opLiveFault(){ return opState.liveFaultId ? findFaultById(opState.liveFaultId) : null; }
+  function opEnsureLiveFault(){
+    var line = operatorLockedLine(); if(!line) return null;
+    var ex = opOpenFaultFor(line);
+    if(ex){ opState.liveFaultId = ex.id; renderOpPage(); return ex; }
+    var who = identityReady() ? identityLabel() : ("مشغل خط " + line);
+    var nf = { id: nextId++, line: line, machine: "لسه بيشرح العطل", title: "مش عارف العطل لسه",
+      plannedStop:false, unknown:true, realFault:"", manualMins:null, needs:"", fixedBy:"",
+      voiceTranscript:"", desc:"اتفتح بالصوت من صفحة المشغل — المدة بتعد من أول ما اتكلم لحد «اشتغلنا».",
+      startedBy: who, startedAt: Date.now(), returnedBy:null, returnedAt:null,
+      stopped:true, status:"new", rootCause:"", rootCauseBy:"", parts:[], voiceLive:true };
+    faults.unshift(nf); opState.liveFaultId = nf.id;
+    renderBoard(); renderOpPage();
+    var oa = $("opOpenArea"); if(oa){ try{ oa.scrollIntoView({behavior:"auto", block:"start"}); }catch(e){} }
+    return nf;
+  }
+  function opUpdateLiveFaultFromSpeech(){
+    var f = opLiveFault(); if(!f || f.status === "done") return;
+    var txt = (opState.text || "").trim(); if(!txt) return;
+    f.voiceTranscript = txt;
+    var p = parseVoiceText(txt);
+    if(p.intent === "close" || p.makePlanned) return;
+    var line = f.line;
+    if(p.machineName || p.utility){
+      var machineName = resolveOpMachine(line, p);
+      var planned = !!(p.planned && p.utility && p.scheduleFound === true);
+      f.machine = machineName;
+      f.title = planned ? plannedTitle(p.utility) : (p.utility ? "توقف على " + p.utility : (p.fault || "مش عارف العطل لسه"));
+      f.plannedStop = planned; f.utility = p.utility || undefined;
+      f.unknown = !planned && !p.utility && !p.fault;
+      if(p.needs) f.needs = p.needs;
+      if(!f.serverId && !p.durationMins){
+        syncFaultRegister(f); triggerAlarm("new", f);
+        toast("اتسجل العطل وبيعد — خط " + line + " · " + machineName + " — دوس «اشتغلنا» لما يشتغل");
+      } else if(f.serverId && !p.durationMins){
+        syncFaultDetails(f); /* الشرح المتكرر يحدّث العطل المفتوح نفسه */
+      }
+    }
+    renderBoard(); renderOpPage();
+  }
+  setInterval(function(){
+    document.querySelectorAll("[data-live-elapsed]").forEach(function(el){
+      el.textContent = fmtDur(Date.now() - (+el.getAttribute("data-live-elapsed") || Date.now()));
+    });
+  }, 1000);
   /* أسماء الفنيين المعروفة: هاني وشبل زي ما محمد قال، + أي اسم اتسجل قبل كده في البيانات */
   function knownTechs(){
     var names = ["هاني", "شبل"];
@@ -4311,7 +4359,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var box = $("opParsedBox"), chips = $("opChips"), btn = $("opSubmitBtn");
     if(!box) return;
     var txt = opState.text.trim();
-    var vc = $("opVoiceConfirm"); if(vc) vc.style.display = txt ? "" : "none";
+    var vc = $("opVoiceConfirm"); if(vc) vc.style.display = ""; /* خانة النص ظاهرة دايمًا عشان المشغل يشوف اللي اتسمع */
     if(!txt){ box.classList.remove("show"); btn.disabled = true; return; }
     var p = parseVoiceText(txt);
     var line = operatorLockedLine() || p.line;
@@ -4400,7 +4448,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(openFaults.length){
       area.innerHTML = openFaults.map(function(f){
         return '<div class="op-open"><div class="oo-title">واقفين على: ' + esc(f.machine) + ' — ' + esc(f.title) + '</div>'
-        + '<div class="oo-meta">واقف من ' + fmtDur(Date.now() - f.startedAt) + (f.needs ? ' · محتاج ' + esc(f.needs) : '') + '</div>'
+        + '<div class="oo-meta">واقف من <span data-live-elapsed="' + f.startedAt + '">' + fmtDur(Date.now() - f.startedAt) + '</span>' + (f.needs ? ' · محتاج ' + esc(f.needs) : '') + '</div>'
         + (f.comingTech ? '<div class="op-coming">' + RUN_SVG + '<span>' + esc(f.comingTech) + ' جاي لك دلوقتي</span></div>' : '')
         + '<button type="button" class="op-run-btn" data-op-run="' + f.id + '">اشتغلنا</button></div>';
       }).join("");
@@ -4421,7 +4469,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   function startOpRec(){
     if(opState.recording) return;
-    opState.chunks = []; opState.finalText = "";
+    opState.chunks = []; opState.finalText = ""; opState.text = "";
+    var _td0 = $("opTranscript"); if(_td0){ _td0.textContent = "بيسمعك دلوقتي… اتكلم وقول العطل"; _td0.classList.add("empty"); }
+    var _vc0 = $("opVoiceConfirm"); if(_vc0) _vc0.style.display = "";
+    opEnsureLiveFault(); /* «اشتغلنا» من البداية والمدة بتعد وهو بيشرح */
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     var recogStarted = false;
     if(SR){
@@ -4439,10 +4490,17 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
           td.textContent = opState.text || "بيسمع…";
           td.classList.toggle("empty", !opState.text);
           var ed=$("opTranscriptEdit"); if(ed) ed.value=opState.text;
-          renderOpChips();
+          renderOpChips(); opUpdateLiveFaultFromSpeech();
         };
         rec.onerror = function(ev){
-          if(ev.error === "not-allowed" || ev.error === "service-not-allowed") opSetStatus("المتصفح منع الميكروفون — سجّل بالدوس على الماكينة اللي واقفة تحت، وبعدها دوس العطل.", false);
+          if(ev.error === "not-allowed" || ev.error === "service-not-allowed"){
+            opSetStatus("المتصفح منع الميكروفون — فعّله من إعدادات المتصفح، أو سجّل بالدوس على الماكينة اللي واقفة تحت.", false);
+            var _td1 = $("opTranscript"); if(_td1 && !opState.text) _td1.textContent = "الميكروفون ممنوع في المتصفح — فعّله أو سجّل بالدوس على الماكينة";
+          } else if(ev.error === "no-speech"){
+            var _td2 = $("opTranscript"); if(_td2 && !opState.text) _td2.textContent = "لسه ما سمعتش حاجة… اتكلم بصوت واضح وقول اسم الماكينة";
+          } else if(ev.error === "network" || ev.error === "audio-capture" || ev.error === "aborted"){
+            var _td3 = $("opTranscript"); if(_td3 && !opState.text) _td3.textContent = "الصوت قطع — دوس «خلاص» ودوس «اتكلم» تاني، أو سجّل بالدوس على الماكينة";
+          }
         };
         rec.onend = function(){ if(opState.recording){ try{ rec.start(); }catch(e){} } };
         rec.start(); opState.recog = rec; recogStarted = true;
@@ -4479,7 +4537,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       });
     } else { beginUi(); }
   }
-  function stopOpRec(){
+  function stopOpRec(autoSubmit){
     if(!opState.recording) return;
     opState.recording = false;
     clearInterval(opState.timerInt);
@@ -4490,9 +4548,35 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(opState.rec && opState.rec.state !== "inactive"){ try{ opState.rec.stop(); }catch(e){} }
     if(opState.stream){ opState.stream.getTracks().forEach(function(tr){ tr.stop(); }); opState.stream = null; }
     renderOpChips();
+    if(autoSubmit !== false){
+      /* «خلاص» = سجّل على طول لو اتفهم العطل، من غير دوسة تانية — و«اشتغلنا» تظهر فوق.
+         نستنى لحظة عشان آخر كلمة توصل من التعرف قبل الحكم. */
+      setTimeout(function(){
+        if(opState.recording) return;
+        var txt = (opState.text || "").trim();
+        var td = $("opTranscript");
+        if(!txt){
+          if(td){ td.textContent = "ما سمعتش حاجة لسه — العطل مفتوح وبيعد فوق، دوس «اتكلم» واشرح، أو دوس على الماكينة اللي واقفة تحت"; td.classList.add("empty"); }
+          opSetStatus("العطل مفتوح والمدة بتعد — دوس «اتكلم» واشرح العطل، و«اشتغلنا» فوق لما يشتغل.", false);
+          renderOpChips(); renderOpPage(); return;
+        }
+        var p = parseVoiceText(txt);
+        if(p.intent === "close" || p.makePlanned || p.durationMins || (opState.expectTech && p.fixedBy)){
+          $("opSubmitBtn").click();
+        } else if(p.machineName || p.utility){
+          opUpdateLiveFaultFromSpeech();
+          opSetStatus("العطل مفتوح والمدة بتعد — اشرح براحتك بدوسة «اتكلم» تاني، ودوس «اشتغلنا» فوق لما يشتغل.", false);
+          renderOpPage();
+        } else {
+          if(td) td.textContent = "سمعت: «" + txt + "» — ما عرفتش الماكينة، قول اسمها تاني أو دوس عليها تحت";
+          opSetStatus("الكلام ظهر فوق بس الماكينة مش واضحة — دوس «قول تاني» وقول اسم الماكينة، أو دوس عليها تحت.", false);
+          renderOpChips();
+        }
+      }, 700);
+    }
   }
   function clearOpVoice(){
-    if(opState.recording) stopOpRec();
+    if(opState.recording) stopOpRec(false);
     opState.text = ""; opState.finalText = ""; opState.chunks = []; opState.audioUrl = ""; opState.photoUrl = "";
     var td = $("opTranscript");
     var ed2=$("opTranscriptEdit"); if(ed2) ed2.value="";
@@ -4506,6 +4590,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     renderOpChips();
   }
   function closeOpOpenFault(fixedByName, faultId){
+    if(opState.recording) stopOpRec(false);
     var line = operatorLockedLine();
     var f = faultId ? findFaultById(faultId) : opOpenFaultFor(line);
     if(f && f.status === "done") f = null;
@@ -4515,6 +4600,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     }
     if(!f){ toast("مفيش عطل مفتوح على خطك دلوقتي عشان يتقفل"); return; }
     var who = identityReady() ? identityLabel() : (f.startedBy || "مشغل الخط");
+    if(f.machine === "لسه بيشرح العطل"){ f.machine = "غير محدد"; if(opState.text) f.voiceTranscript = opState.text; }
+    if(opState.liveFaultId === f.id) opState.liveFaultId = null;
     f.returnedAt = Date.now();
     f.returnedBy = who;
     f.status = "done";
@@ -4542,7 +4629,11 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var td = $("opTranscript"); td.textContent = opState.text || "اللي هتقوله هيظهر هنا وانت بتتكلم…";
     td.classList.toggle("empty", !opState.text); renderOpChips();
   });
-  $("opRetryBtn").addEventListener("click", function(){ clearOpVoice(); });
+  $("opRetryBtn").addEventListener("click", function(){
+    var lf = opLiveFault();
+    if(lf && !lf.serverId && !opState.text){ faults = faults.filter(function(x){ return x.id !== lf.id; }); opState.liveFaultId = null; }
+    clearOpVoice(); renderBoard(); renderOpPage();
+  });
   if(!(window.SpeechRecognition || window.webkitSpeechRecognition)){
     opSetStatus("الصوت مش شغال في المتصفح ده — سجّل بالدوس: دوس على الماكينة اللي واقفة تحت، وبعدها دوس العطل، وهيتسجل على طول.", false);
   }
@@ -4580,7 +4671,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(!(p.machineName || p.utility)){ toast("النموذج ما عرفش الماكينة من الجملة — قول اسم الماكينة وانت بتتكلم"); return; }
     var planned = !!(p.planned && p.utility && p.scheduleFound === true);
     var machineName = resolveOpMachine(line, p);
-    var dupOp = !p.durationMins ? faults.filter(function(x){ return x.line === line && x.machine === machineName && x.status !== "done"; })[0] : null;
+    var dupOp = !p.durationMins ? faults.filter(function(x){ return x.line === line && x.machine === machineName && x.status !== "done" && x.id !== opState.liveFaultId; })[0] : null;
     if(dupOp){
       syncFaultRegister(dupOp); /* العطل المفتوح يتبعت للإدارة تاني بدل ما الصوت يقف من غير ألارم */
       toast(machineName + " مسجلة واقفة أصلًا — بعتها للإدارة تاني، ولما ترجع قول «اشتغلنا» أو دوس زرارها فوق");
@@ -4620,7 +4711,17 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       returnedBy: status === "done" ? who : null, returnedAt: returnedAt,
       stopped: p.stopped !== false, status: status, rootCause: "", rootCauseBy: "", parts: []
     };
-    faults.unshift(nf); syncFaultRegister(nf);
+    var _live = opLiveFault();
+    if(_live && _live.status !== "done"){
+      /* نفس العطل المفتوح من أول «اتكلم» — نحدّثه بدل ما نعمل عطل تاني */
+      var _wasSynced = !!_live.serverId; var _liveStart = _live.startedAt;
+      Object.keys(nf).forEach(function(k){ if(k !== "id" && k !== "serverId") _live[k] = nf[k]; });
+      if(status !== "done") _live.startedAt = _liveStart; /* المدة من أول الكلام */
+      nf = _live;
+      if(_wasSynced && status === "done") syncFaultClose(nf); else syncFaultRegister(nf);
+    } else {
+      faults.unshift(nf); syncFaultRegister(nf);
+    }
     if(planned && status === "done" && manualMins){
       var row2 = DAYS[currentDay] && DAYS[currentDay].rows[line];
       if(row2){ row2.util = (row2.util || 0) + manualMins; }
@@ -4634,6 +4735,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     clearOpVoice();
     renderBoard(); renderOpPage();
     enforceRoleLock();
+    var _oa2 = $("opOpenArea"); if(_oa2 && status !== "done"){ try{ _oa2.scrollIntoView({behavior:"auto", block:"start"}); }catch(e){} }
   });
 
 
