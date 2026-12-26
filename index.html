@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-25-2" />
+<meta name="app-version" content="2026-12-26-1" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-25-2";
+(function(){var V="2026-12-26-1";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -900,7 +900,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       <span class="nb-txt"><span class="nb-name">أكوافينا طنطا</span><span class="nb-sub">متابعة أعطال وإنتاج الخطوط</span></span>
     </div>
     <button type="button" data-nav="home">الرئيسية</button>
-    <button type="button" data-nav="voice">صوت بس</button>
+    <button type="button" data-nav="voice">تسجيل عطل</button>
     <button type="button" data-nav="production">إنتاج الساعة</button>
     <button type="button" data-nav="shift1">الوردية الأولى</button>
     <button type="button" data-nav="shift2">الوردية الثانية</button>
@@ -1047,10 +1047,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       <input type="file" id="opPhotoInput" accept="image/*" style="display:none" />
       <img id="opPhotoPreview" alt="" style="display:none" />
       <span id="opPhotoStatus" style="display:none"></span>
-      <h3 style="margin:22px 0 4px;font-size:20px;font-weight:900">مش عايز تتكلم؟ دوس على الماكينة اللي واقفة</h3>
+      <h3 style="margin:22px 0 4px;font-size:22px;font-weight:900">أو دوس على الماكينة اللي واقفة، وبعدها دوس العطل — هيتسجل على طول</h3>
       
-      <div id="opMachineGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div>
       <div id="opFaultPanel"></div>
+      <div id="opMachineGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div>
       <button type="button" id="opCounterBtn" style="width:100%;margin-top:22px;padding:18px;font:inherit;font-size:19px;font-weight:900;border:0;border-radius:14px;background:var(--blue);color:#fff">سجّل قراءة العداد</button>
       <div id="opFixedByArea"></div>
     </div>
@@ -4242,27 +4242,28 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     grid.querySelectorAll("[data-op-machine]").forEach(function(b){
       b.addEventListener("click", function(){ opPickMachine(line, b.getAttribute("data-op-machine")); });
     });
-    if(opSelMachine) opPickMachine(line, opSelMachine, true);
+    if(opSelMachine) opPickMachine(line, opSelMachine, true); else { grid.style.display="grid"; var _p=$("opFaultPanel"); if(_p) _p.innerHTML=""; }
   }
   function opPickMachine(line, machine, keep){
     opSelMachine = machine;
     var panel = $("opFaultPanel"); if(!panel) return;
     var hist = ((FAULT_HISTORY[line]||{})[machine]||[]).slice(0,6).map(function(x){ return x[0]; });
-    var choices = hist.concat(["مش عارف العطل لسه"]);
-    panel.innerHTML = '<div style="margin-top:16px;padding:16px;border:2px solid var(--blue);border-radius:16px">'
-      + '<div style="font-size:19px;font-weight:900;margin-bottom:10px">' + esc(machine) + ' — إيه العطل؟ دوس واحدة وهتتسجل على طول</div>'
-      + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">'
-      + choices.map(function(c){ return '<button type="button" data-op-fault="' + esc(c) + '" style="padding:16px 12px;font:inherit;font-size:16px;font-weight:800;border-radius:12px;border:2px solid var(--line,#cbd5e1);background:var(--surface,#fff);color:inherit;text-align:right">' + esc(c) + '</button>'; }).join("")
-      + '</div><button type="button" id="opFaultCancel" style="margin-top:12px;padding:10px 18px;border-radius:10px;font:inherit;font-weight:800">إلغاء</button></div>';
+    var choices = ["توقف كامل"].concat(hist.filter(function(c){return c!=="توقف كامل";})).concat(["مش عارف العطل لسه"]);
+    var _grid=$("opMachineGrid"); if(_grid) _grid.style.display="none";
+    panel.innerHTML = '<div style="margin:16px 0;padding:16px;border:3px solid var(--blue);border-radius:16px;background:var(--surface,#fff)">'
+      + '<div style="font-size:22px;font-weight:900;margin-bottom:12px">' + esc(machine) + ' — إيه العطل؟ دوس واحدة وهتتسجل على طول</div>'
+      + '<div style="display:grid;grid-template-columns:1fr;gap:10px">'
+      + choices.map(function(c){ return '<button type="button" data-op-fault="' + esc(c) + '" style="padding:20px 14px;font:inherit;font-size:19px;font-weight:900;border-radius:14px;border:2px solid var(--blue);background:#eff6ff;color:inherit;text-align:right;min-height:64px">' + esc(c) + '</button>'; }).join("")
+      + '</div><button type="button" id="opFaultCancel" style="margin-top:12px;padding:14px 22px;border-radius:12px;font:inherit;font-size:17px;font-weight:900">رجوع للماكينات</button></div>';
     panel.querySelectorAll("[data-op-fault]").forEach(function(b){
       b.addEventListener("click", function(){ opRegisterTapFault(line, machine, b.getAttribute("data-op-fault")); });
     });
-    $("opFaultCancel").addEventListener("click", function(){ opSelMachine=""; panel.innerHTML=""; });
-    if(!keep) panel.scrollIntoView({behavior:"smooth", block:"center"});
+    $("opFaultCancel").addEventListener("click", function(){ opSelMachine=""; panel.innerHTML=""; var g=$("opMachineGrid"); if(g) g.style.display="grid"; });
+    if(!keep){ try{ panel.scrollIntoView({behavior:"auto", block:"start"}); }catch(e){ panel.scrollIntoView(); } }
   }
   function opRegisterTapFault(line, machine, title){
     var dup = faults.filter(function(x){ return x.line===line && x.machine===machine && x.status!=="done"; })[0];
-    if(dup){ toast(machine + " مسجلة واقفة أصلًا — لما ترجع دوس «اشتغلنا» فوق"); opSelMachine=""; $("opFaultPanel").innerHTML=""; renderOpPage(); return; }
+    if(dup){ toast(machine + " مسجلة واقفة أصلًا — لما ترجع دوس «اشتغلنا» فوق"); opSelMachine=""; $("opFaultPanel").innerHTML=""; var _g0=$("opMachineGrid"); if(_g0) _g0.style.display="grid"; renderOpPage(); return; }
     var who = identityReady() ? identityLabel() : ("مشغل خط " + line);
     var nf = { id: nextId++, line: line, machine: machine, title: title,
       plannedStop:false, unknown: title==="مش عارف العطل لسه", realFault:"", manualMins:null,
@@ -4272,8 +4273,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     faults.unshift(nf); syncFaultRegister(nf);
     triggerAlarm("new", nf);
     toast("اتسجل: " + machine + " — " + title + " على خط " + line);
-    opSelMachine=""; $("opFaultPanel").innerHTML="";
+    opSelMachine=""; $("opFaultPanel").innerHTML=""; var _g1=$("opMachineGrid"); if(_g1) _g1.style.display="grid";
     renderBoard(); renderOpPage(); enforceRoleLock();
+    var _oa=$("opOpenArea"); if(_oa){ try{ _oa.scrollIntoView({behavior:"auto", block:"start"}); }catch(e){} }
   }
   function renderOpPage(){
     var strip = $("opIdStrip");
@@ -4332,7 +4334,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
           renderOpChips();
         };
         rec.onerror = function(ev){
-          if(ev.error === "not-allowed" || ev.error === "service-not-allowed") opSetStatus("المتصفح منع الميكروفون — اسمح بيه من علامة القفل جنب اللينك عشان الكلام يتحول لنص، أو اكتب اللي حصل في الخانة", false);
+          if(ev.error === "not-allowed" || ev.error === "service-not-allowed") opSetStatus("المتصفح منع الميكروفون — سجّل بالدوس على الماكينة اللي واقفة تحت، وبعدها دوس العطل.", false);
         };
         rec.onend = function(){ if(opState.recording){ try{ rec.start(); }catch(e){} } };
         rec.start(); opState.recog = rec; recogStarted = true;
@@ -4344,7 +4346,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       $("opMicLabel").textContent = "خلاص";
       $("opTimer").style.display = "";
       opState.timerInt = setInterval(opTimerTick, 500); opTimerTick();
-      opSetStatus(recogStarted ? "بيسمع… اتكلم جملة واحدة بالمصري عادي" : "بيسجل الصوت… التعرف التلقائي على الكلام مش متاح في المتصفح ده، فالصوت هيتشغّل للمراجعة والتسجيل اليدوي عند الصيانة هو البديل", true);
+      opSetStatus(recogStarted ? "بيسمع… اتكلم جملة واحدة بالمصري عادي" : "الصوت مش متاح في المتصفح ده — دوس «خلاص» وسجّل بالدوس على الماكينة اللي واقفة تحت.", true);
     }
     if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined"){
       navigator.mediaDevices.getUserMedia({ audio:true }).then(function(stream){
@@ -4434,7 +4436,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   });
   $("opRetryBtn").addEventListener("click", function(){ clearOpVoice(); });
   if(!(window.SpeechRecognition || window.webkitSpeechRecognition)){
-    opSetStatus("المتصفح ده مش بيحوّل الكلام لنص — اكتب اللي حصل في خانة «اللي قلته» تحت، وراجعه، وبعدين دوس «صح — سجّل». خطك بييجي من دخولك لوحده.", false);
+    opSetStatus("الصوت مش شغال في المتصفح ده — سجّل بالدوس: دوس على الماكينة اللي واقفة تحت، وبعدها دوس العطل، وهيتسجل على طول.", false);
   }
   $("opPhotoInput").addEventListener("change", function(){
     var file = this.files && this.files[0];
