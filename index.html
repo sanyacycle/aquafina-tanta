@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-12" />
+<meta name="app-version" content="2026-12-26-13" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-12";
+(function(){var V="2026-12-26-13";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -4985,10 +4985,11 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     return (HOURLY[line] || []).filter(function(e){ var he = hourEndOf(e.at); return he > per.from && he <= per.to; });
   }
   function prodLastToday(line){ var a = todayEntries(line); return a.length ? a[a.length-1] : null; }
-  /* قاعدة السماح: قراءة العداد بتتكتب بعد نهاية الساعة (16:05/16:10/16:15/16:30
-     لقراءة الساعة الأولى من الوردية الثانية 15-16)، فأول 30 دقيقة بعد رأس الساعة
-     بتتحسب على الساعة اللي خلصت، وبعدها على الساعة الحالية. */
-  var COUNTER_GRACE_MIN = 30;
+  /* قاعدة السماح (محمد 26 ديسمبر): قراءة الساعة الأولى من الوردية الثانية
+     (15-16) اتكتبت 16:44/16:45 ولسه هي الساعة الأولى بس، مش الأولى والتانية.
+     فأول 45 دقيقة بعد رأس الساعة بتتحسب على الساعة اللي خلصت، وبعدها
+     على الساعة الحالية. إنتاج الساعة التانية = قراءتها − قراءة الأولى. */
+  var COUNTER_GRACE_MIN = 45;
   function hourEndOf(ts){ var d=new Date(ts); d.setMinutes(0,0,0); var floor=d.getTime();
     if(ts-floor <= COUNTER_GRACE_MIN*60000) return floor;
     return floor+3600000; }
