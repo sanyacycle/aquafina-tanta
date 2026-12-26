@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-7" />
+<meta name="app-version" content="2026-12-26-8" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-7";
+(function(){var V="2026-12-26-8";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1007,6 +1007,15 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       <span class="hint">كل ساعة من ساعات الوردية بإنتاجها وكفاءتها، وإجمالي الوردية لحد دلوقتي — من قراءات العداد المسجلة في صفحة «إنتاج الساعة»</span>
     </div>
     <div id="homeShiftStrips"></div>
+  </section>
+
+  <!-- ملخص كل وردية لمهندسين الإنتاج بس: إنتاج وكفاءة كل خط، بيتحدث مع القراءات -->
+  <section data-page="home" aria-labelledby="h-prodengshift" id="prodEngShiftSec" style="display:none">
+    <div class="sec-head">
+      <h2 id="h-prodengshift">إنتاج وكفاءة كل وردية — لمهندسين الإنتاج</h2>
+      <span class="hint">كل وردية: إنتاج كل خط وكفاءته على السرعة الحقيقية لحد آخر قراءة اتسجلت، وبيوصلك تنبيه جوه التطبيق عند نهاية كل وردية</span>
+    </div>
+    <div id="prodEngShiftBox"></div>
   </section>
 
   <!-- Filler & blower speeds -->
@@ -5416,6 +5425,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   });
   function renderShiftStrips(){
     renderShiftPages();
+    if(typeof renderProdEngShiftSummary === "function") renderProdEngShiftSummary();
     var prodBox = $("shiftStripProd");
     if(prodBox){
       if(isTechRole(currentUser.role)){
@@ -5449,6 +5459,87 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       st.innerHTML = msg;
     }
   }
+
+
+  /* ============ ملخص كل وردية لمهندسين الإنتاج بس ============
+     محمد 26 ديسمبر: ابعت جوه التطبيق لمهندسين الإنتاج كل وردية إنتاج
+     وكفاءة لكل خط. القسم ده على الرئيسية لمهندس الإنتاج بس، وبيتحدث
+     مع كل قراءة، وعند نهاية كل وردية (15:00 / 22:00 / 08:00 + سماح
+     تسجيل قراءة آخر ساعة) بيظهر تنبيه جوه التطبيق مرة واحدة لكل وردية
+     على الجهاز، وتنبيه موبايل لو مفعّل. الموبايل مقفول خالص محتاج Push
+     مش موجود لسه — التنبيه بيظهر أول ما يفتح التطبيق بعد نهاية الوردية. */
+  function isProdEngineer(){ return identityReady() && currentUser.role === "مهندس إنتاج"; }
+  function shiftSummaryFor(line, defIdx, dayKey){
+    var w = shiftWindowFor(dayKey || "today", defIdx);
+    normalizeHourly();
+    var prod = 0, expected = 0, cnt = 0, lastHe = 0;
+    (HOURLY[line] || []).forEach(function(e){
+      if(e.hourlyProd === null || e.hourlyProd === undefined) return;
+      var he = hourEndOf(e.at);
+      var spanH = (e.expected && LINES[line].realSpeed) ? (e.expected / LINES[line].realSpeed) : 1;
+      var spanStart = he - spanH * 3600000;
+      var ov = Math.min(he, w.end) - Math.max(spanStart, w.start);
+      if(ov <= 0) return;
+      var frac = ov / (spanH * 3600000);
+      prod += e.hourlyProd * frac;
+      expected += (e.expected || LINES[line].realSpeed * spanH) * frac;
+      if(he > w.start && he <= w.end){ cnt++; if(he > lastHe) lastHe = he; }
+    });
+    return { def:w.def, start:w.start, end:w.end, prod:Math.round(prod), expected:expected,
+             eff: expected > 0 ? prod / expected * 100 : null, readings:cnt, lastHe:lastHe };
+  }
+  function shiftSummaryText(defIdx, dayKey){
+    return ["4","5","6","8"].map(function(l){
+      var r = shiftSummaryFor(l, defIdx, dayKey);
+      return "خط " + l + ": " + (r.readings ? fmt(r.prod) + " " + LINES[l].unit + " · كفاءة " + (r.eff === null ? "—" : r.eff.toFixed(1) + "%") : "لسه مفيش قراءات");
+    }).join(" | ");
+  }
+  function renderProdEngShiftSummary(){
+    var sec = $("prodEngShiftSec"), box = $("prodEngShiftBox");
+    if(!sec || !box) return;
+    if(!isProdEngineer()){ sec.style.display = "none"; box.innerHTML = ""; return; }
+    sec.style.display = (typeof currentPage !== "undefined" && currentPage !== "home") ? "none" : "";
+    var now = Date.now();
+    box.innerHTML = [0,1,2].map(function(i){
+      var w = shiftWindowFor("today", i);
+      var state = now < w.start ? "لسه ما بدأتش" : (now < w.end ? "شغالة دلوقتي — لحد آخر قراءة" : "خلصت");
+      var rows = ["4","5","6","8"].map(function(l){
+        var r = shiftSummaryFor(l, i, "today");
+        return '<div style="display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:6px 0;font-weight:800">'
+          + '<span>خط ' + l + ' (' + LINES[l].sup + ')</span>'
+          + '<b>' + (r.readings ? fmt(r.prod) + ' ' + LINES[l].unit + ' · كفاءة ' + (r.eff === null ? '—' : r.eff.toFixed(1) + '%') : '— لسه مفيش قراءات') + '</b></div>';
+      }).join("");
+      return '<div class="shift-strip"><div class="ss-head"><span class="ss-title">الوردية ' + w.def.name + ' — ' + state + '</span></div>' + rows + '</div>';
+    }).join("");
+  }
+  var shiftSummarySeen = {};
+  try{ shiftSummarySeen = JSON.parse(localStorage.getItem("aquafinaShiftSummarySeenV1") || "{}") || {}; }catch(e){ shiftSummarySeen = {}; }
+  function checkShiftSummaryNotify(){
+    if(!isProdEngineer()) return;
+    var now = Date.now();
+    /* الوردية اللي خلصت: نهاية اليوم الحالي أو اللي قبله، بعد سماح قراءة آخر ساعة */
+    [["today",0],["today",1],["today",2],["yesterday",2]].forEach(function(pair){
+      var w = shiftWindowFor(pair[0], pair[1]);
+      var key = w.start + "-" + pair[1];
+      if(now < w.end + COUNTER_GRACE_MIN * 60000) return; /* لسه سماح تسجيل آخر قراءة */
+      if(now > w.end + 12 * 3600000) return; /* قديمة — ما تزعجش بيها */
+      if(shiftSummarySeen[key]) return;
+      shiftSummarySeen[key] = Date.now();
+      try{ localStorage.setItem("aquafinaShiftSummarySeenV1", JSON.stringify(shiftSummarySeen)); }catch(e){}
+      var txt = shiftSummaryText(pair[1], pair[0]);
+      toast("ملخص الوردية " + w.def.name + " — إنتاج وكفاءة كل خط: " + txt);
+      try{
+        if("Notification" in window && Notification.permission === "granted"){
+          var opts = { body:txt, tag:"aquafina-shift-" + key, renotify:true };
+          if(swReg && swReg.showNotification) swReg.showNotification("ملخص الوردية " + w.def.name + " — أكوافينا طنطا", opts);
+          else new Notification("ملخص الوردية " + w.def.name + " — أكوافينا طنطا", opts);
+        }
+      }catch(e){}
+      renderProdEngShiftSummary();
+    });
+  }
+  setInterval(function(){ renderProdEngShiftSummary(); checkShiftSummaryNotify(); }, 60000);
+  setTimeout(checkShiftSummaryNotify, 4000);
 
   /* ============ شات الإدارة — مدير إنتاج ومدير مصنع بس ============
      الشات بيفهم الطلب العربي، يلخّصه، ويطلب تأكيد قبل أي تغيير صلاحيات،
