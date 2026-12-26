@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-1" />
+<meta name="app-version" content="2026-12-26-2" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-1";
+(function(){var V="2026-12-26-2";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -399,7 +399,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
 
   /* ---------- صفحات التطبيق (تنقّل بدل صفحة واحدة طويلة) ---------- */
   .page-nav{
-    position:sticky;top:0;z-index:40;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px;
+    position:sticky;top:0;z-index:40;display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:7px;
     background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);
     padding:8px;margin-bottom:6px;
   }
@@ -421,8 +421,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
      والمشغل عمره ما يشوف غير صفحاته (صوت بس + إنتاج الساعة + حسابي) مهما حصل بعد أي تسجيل */
   body:not(.pages-ready) #pageNav [data-nav]:not([data-nav="account"]),
   body:not(.pages-ready) [data-page]:not([data-page="account"]){display:none !important}
-  body.role-operator #pageNav [data-nav]:not([data-nav="voice"]):not([data-nav="production"]):not([data-nav="shift1"]):not([data-nav="shift2"]):not([data-nav="shift3"]):not([data-nav="daily"]):not([data-nav="account"]),
-  body.role-operator [data-page]:not([data-page="voice"]):not([data-page="production"]):not([data-page="shift1"]):not([data-page="shift2"]):not([data-page="shift3"]):not([data-page="daily"]):not([data-page="account"]){display:none !important}
+  body.role-operator #pageNav [data-nav]:not([data-nav="voice"]):not([data-nav="retro"]):not([data-nav="production"]):not([data-nav="shift1"]):not([data-nav="shift2"]):not([data-nav="shift3"]):not([data-nav="daily"]):not([data-nav="account"]),
+  body.role-operator [data-page]:not([data-page="voice"]):not([data-page="retro"]):not([data-page="production"]):not([data-page="shift1"]):not([data-page="shift2"]):not([data-page="shift3"]):not([data-page="daily"]):not([data-page="account"]){display:none !important}
   .page-title{
     display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:16px 2px 0;
   }
@@ -901,6 +901,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     </div>
     <button type="button" data-nav="home">الرئيسية</button>
     <button type="button" data-nav="voice">تسجيل عطل</button>
+    <button type="button" data-nav="retro" aria-label="تسجيل عطل بعد ما يخلص"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>عطل بعد ما يخلص</button>
     <button type="button" data-nav="production">إنتاج الساعة</button>
     <button type="button" data-nav="shift1">الوردية الأولى</button>
     <button type="button" data-nav="shift2">الوردية الثانية</button>
@@ -1053,6 +1054,17 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       <div id="opMachineGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div>
       <button type="button" id="opCounterBtn" style="width:100%;margin-top:22px;padding:18px;font:inherit;font-size:19px;font-weight:900;border:0;border-radius:14px;background:var(--blue);color:#fff">سجّل قراءة العداد</button>
       <div id="opFixedByArea"></div>
+    </div>
+  </section>
+
+  <section data-page="retro" aria-labelledby="h-retro" id="secRetro">
+    <div class="sec-head">
+      <img class="head-logo" src="data:," data-fill="logo" alt="" aria-hidden="true" width="34" height="34" />
+      <h2 id="h-retro">تسجيل عطل بعد ما يخلص</h2>
+    </div>
+    <div class="op-card">
+      <div class="op-id-strip" id="retroIdStrip"></div>
+      <div id="retroBody"></div>
     </div>
   </section>
 
@@ -1752,8 +1764,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   var PLANNED_ROLES = ["مهندس إنتاج","مدير إنتاج"];
   /* كل واحد يفتح على صفحته بس: المشغل صفحته وخطه واسمه، وكل دور يشوف صفحاته المسموحة بس */
   var ROLE_PAGES = {
-    "مشغل": ["voice","production","shift1","shift2","shift3","daily","account"],
-    "مهندس إنتاج": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
+    "مشغل": ["voice","retro","production","shift1","shift2","shift3","daily","account"],
+    "مهندس إنتاج": ["home","retro","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
     "مهندس صيانة": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
     "مدير إنتاج": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
     "مدير صيانة": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
@@ -2517,6 +2529,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       if(sel) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
     if(p === "adminchat" && typeof renderAdminChat === "function") renderAdminChat();
+    if(p === "retro" && typeof renderRetro === "function") renderRetro();
     if(typeof renderShiftStrips === "function") renderShiftStrips();
     if(!keepScroll) window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -2734,7 +2747,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       navBadge.textContent = open + " مفتوح";
     }
     var __per = dayPeriod("today");
-    var __closed = faults.filter(function(f){ return f.status === "done" && visB.indexOf(f.line) !== -1 && f.startedAt >= __per.from && f.startedAt < __per.to; })
+    var __closed = faults.filter(function(f){ return f.status === "done" && visB.indexOf(f.line) !== -1 && ((f.startedAt >= __per.from && f.startedAt < __per.to) || (f.returnedAt >= __per.from && f.returnedAt < __per.to)); })
       .slice().sort(function(a,b){ return b.returnedAt - a.returnedAt; });
     var __closedHtml = __closed.length ? '<div class="empty-board" style="text-align:right"><b>اشتغلنا النهاردة (' + __closed.length + ')</b>' + __closed.map(function(f){
         return '<div style="border-top:1px dashed var(--line);padding:6px 0;font-weight:800">خط ' + esc(f.line) + ' · ' + esc(f.machine) + ' — ' + esc(f.title)
@@ -3550,6 +3563,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     applyPagePermissions();
     if(allowedPages().indexOf(currentPage) === -1 && identityReady()) showPage(landingPage());
     if(typeof renderOpPage === "function") renderOpPage();
+    if(typeof renderRetro === "function") renderRetro();
     if(typeof renderProduction === "function") renderProduction();
     /* فلاتر لوحة الأعطال: المشغل مفيش عنده اختيار خطوط أصلًا — اللوحة على خطه بس.
        باقي الأدوار الفلاتر بتظهر لهم عادي */
@@ -4525,6 +4539,136 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     renderBoard(); renderOpPage();
     enforceRoleLock();
   });
+
+
+  /* ============ تسجيل عطل بعد ما يخلص — أيقونة لوحدها ============
+     للمشغل ومهندس الإنتاج بس (ROLE_PAGES). العطل خلص خلاص:
+     ماكينة ← عطل ← مدة بالدوس أو بالصوت ← يتسجل مقفول من الأول،
+     بدايته متراجعة بالمدة ونهايته دلوقتي، من غير «اشتغلنا»،
+     وبيتوزع على الساعات اللي عدّى عليها (faultMinsInWindow). */
+  var retroState = { line:"", machine:"", fault:"", mins:0, voiceText:"", recog:null, listening:false };
+  function canRetro(){ return currentUser.role === "مشغل" || currentUser.role === "مهندس إنتاج"; }
+  function retroLine(){ return operatorLockedLine() || retroState.line || ""; }
+  function retroBtnStyle(sel){ return 'padding:18px 10px;font:inherit;font-size:17px;font-weight:900;border-radius:14px;border:2px solid ' + (sel ? 'var(--blue)' : 'var(--line,#cbd5e1)') + ';background:' + (sel ? '#dbeafe' : 'var(--surface,#fff)') + ';color:inherit;min-height:60px'; }
+  function retroSplitText(mins){
+    var end = Math.floor(Date.now()/60000)*60000, start = end - mins*60000, parts = [], cur = start;
+    while(cur < end){
+      var d = new Date(cur); var hourEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()+1, 0, 0, 0).getTime();
+      var segEnd = Math.min(hourEnd, end);
+      var hd = new Date(cur); parts.push(fmt(Math.round((segEnd-cur)/60000)) + ' دقيقة في ساعة ' + fmtTime(new Date(hd.getFullYear(),hd.getMonth(),hd.getDate(),hd.getHours(),0,0,0).getTime()));
+      cur = segEnd;
+    }
+    return 'من ' + fmtTime(start) + ' لحد ' + fmtTime(end) + ' — ' + parts.join(' + ');
+  }
+  function renderRetro(){
+    var body = $("retroBody"); if(!body) return;
+    var strip = $("retroIdStrip");
+    if(strip) strip.innerHTML = identityReady()
+      ? '<b>' + esc(currentUser.name) + '</b> · <b>' + esc(currentUser.role) + '</b>' + (operatorLockedLine() ? ' · <b>خط ' + esc(operatorLockedLine()) + '</b>' : '')
+      : '<span class="lk-tag">سجّل دخولك من «حسابي» الأول</span>';
+    if(!canRetro()){ body.innerHTML = '<div class="op-none">الصفحة دي للمشغل ومهندس الإنتاج بس</div>'; return; }
+    var line = retroLine();
+    var html = '';
+    if(!operatorLockedLine()){
+      html += '<h3 style="margin:18px 0 8px;font-size:20px;font-weight:900">1) اختر الخط</h3>'
+        + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">'
+        + ["4","5","6","8"].map(function(k){ return '<button type="button" data-retro-line="' + k + '" style="' + retroBtnStyle(line===k) + '">خط ' + k + '</button>'; }).join("")
+        + '</div>';
+    }
+    if(line){
+      html += '<h3 style="margin:20px 0 8px;font-size:20px;font-weight:900">' + (operatorLockedLine() ? '1' : '2') + ') دوس على الماكينة اللي كانت واقفة</h3>'
+        + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">'
+        + (MACHINES[line]||[]).map(function(m){ return '<button type="button" data-retro-machine="' + esc(m.name) + '" style="' + retroBtnStyle(retroState.machine===m.name) + '">' + esc(m.name) + '</button>'; }).join("")
+        + '</div>';
+    }
+    if(line && retroState.machine){
+      var hist = ((FAULT_HISTORY[line]||{})[retroState.machine]||[]).slice(0,6).map(function(x){ return x[0]; });
+      var choices = ["توقف كامل"].concat(hist.filter(function(c){ return c !== "توقف كامل"; })).concat(["مش عارف العطل لسه"]);
+      html += '<h3 style="margin:20px 0 8px;font-size:20px;font-weight:900">' + (operatorLockedLine() ? '2' : '3') + ') ' + esc(retroState.machine) + ' — إيه العطل اللي خلص؟</h3>'
+        + '<div style="display:grid;grid-template-columns:1fr;gap:10px">'
+        + choices.map(function(c){ return '<button type="button" data-retro-fault="' + esc(c) + '" style="' + retroBtnStyle(retroState.fault===c) + ';text-align:right;font-size:19px">' + esc(c) + '</button>'; }).join("")
+        + '</div>';
+    }
+    if(line && retroState.machine && retroState.fault){
+      html += '<h3 style="margin:20px 0 8px;font-size:20px;font-weight:900">' + (operatorLockedLine() ? '3' : '4') + ') وقف قد إيه؟ دوس المدة أو قولها</h3>'
+        + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px">'
+        + [5,10,15,20,25,30,35,40,45,60,90,120].map(function(m){ return '<button type="button" data-retro-mins="' + m + '" style="' + retroBtnStyle(retroState.mins===m) + '">' + m + ' دقيقة</button>'; }).join("")
+        + '</div>'
+        + '<div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap">'
+        + '<button type="button" id="retroMinus" style="' + retroBtnStyle(false) + ';flex:1">− 5</button>'
+        + '<div id="retroMinsView" style="flex:2;text-align:center;font-size:22px;font-weight:900">' + (retroState.mins ? retroState.mins + ' دقيقة' : 'المدة لسه') + '</div>'
+        + '<button type="button" id="retroPlus" style="' + retroBtnStyle(false) + ';flex:1">+ 5</button></div>'
+        + '<button type="button" id="retroMic" style="width:100%;margin-top:12px;padding:18px;font:inherit;font-size:19px;font-weight:900;border:0;border-radius:14px;background:' + (retroState.listening ? '#dc2626' : 'var(--blue)') + ';color:#fff">' + (retroState.listening ? 'بيسمع… قول المدة' : 'قول المدة بالصوت — زي «35 دقيقة»') + '</button>'
+        + '<div id="retroVoiceText" style="margin-top:10px;font-weight:800;text-align:center">' + esc(retroState.voiceText || "") + '</div>';
+      if(retroState.mins){
+        html += '<div style="margin-top:14px;border:3px solid var(--ok);border-radius:16px;padding:16px;background:var(--ok-bg);font-weight:900;font-size:17px;line-height:1.9">'
+          + 'خط ' + line + ' · ' + esc(retroState.machine) + ' — ' + esc(retroState.fault) + '<br>' + retroSplitText(retroState.mins)
+          + '</div>'
+          + '<button type="button" id="retroSave" class="op-submit">صح — سجّل العطل المقفول</button>';
+      }
+    }
+    body.innerHTML = html;
+    body.querySelectorAll("[data-retro-line]").forEach(function(b){ b.addEventListener("click", function(){
+      if(retroState.line !== b.getAttribute("data-retro-line")){ retroState.machine=""; retroState.fault=""; retroState.mins=0; }
+      retroState.line = b.getAttribute("data-retro-line"); renderRetro(); }); });
+    body.querySelectorAll("[data-retro-machine]").forEach(function(b){ b.addEventListener("click", function(){
+      if(retroState.machine !== b.getAttribute("data-retro-machine")){ retroState.fault=""; retroState.mins=0; }
+      retroState.machine = b.getAttribute("data-retro-machine"); renderRetro();
+      var el = body.querySelector("[data-retro-fault]"); if(el) el.scrollIntoView({block:"center"}); }); });
+    body.querySelectorAll("[data-retro-fault]").forEach(function(b){ b.addEventListener("click", function(){
+      retroState.fault = b.getAttribute("data-retro-fault"); renderRetro();
+      var el = body.querySelector("[data-retro-mins]"); if(el) el.scrollIntoView({block:"center"}); }); });
+    body.querySelectorAll("[data-retro-mins]").forEach(function(b){ b.addEventListener("click", function(){
+      retroState.mins = +b.getAttribute("data-retro-mins"); retroState.voiceText=""; renderRetro();
+      var el = $("retroSave"); if(el) el.scrollIntoView({block:"center"}); }); });
+    var minus = $("retroMinus"), plus = $("retroPlus"), mic = $("retroMic"), save = $("retroSave");
+    if(minus) minus.addEventListener("click", function(){ retroState.mins = Math.max(0, (retroState.mins||0) - 5); renderRetro(); });
+    if(plus) plus.addEventListener("click", function(){ retroState.mins = Math.min(1440, (retroState.mins||0) + 5); renderRetro(); });
+    if(mic) mic.addEventListener("click", retroListen);
+    if(save) save.addEventListener("click", retroSave);
+  }
+  function retroListen(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!SR){ toast("الصوت مش شغال في المتصفح ده — دوس المدة من الأزرار"); return; }
+    if(retroState.listening && retroState.recog){ try{ retroState.recog.stop(); }catch(e){} return; }
+    try{
+      var rec = new SR(); rec.lang = "ar-EG"; rec.interimResults = true; rec.continuous = false;
+      try{ rec.maxAlternatives = 5; }catch(e){}
+      retroState.recog = rec; retroState.listening = true; renderRetro();
+      rec.onresult = function(ev){
+        var txt = "";
+        for(var i = ev.resultIndex; i < ev.results.length; i++) txt += (txt ? " " : "") + bestTranscript(ev.results[i]);
+        retroState.voiceText = txt;
+        var p = parseVoiceText(txt);
+        if(p.durationMins) retroState.mins = Math.min(1440, p.durationMins);
+        renderRetro();
+      };
+      rec.onerror = function(){ retroState.listening = false; renderRetro(); toast("ما سمعتش المدة — دوسها من الأزرار أو قولها تاني"); };
+      rec.onend = function(){ retroState.listening = false; retroState.recog = null; renderRetro();
+        if(retroState.mins && !retroState.voiceText) return;
+        if(!retroState.mins) toast("ما فهمتش مدة — قول زي «35 دقيقة» أو دوس المدة"); };
+      rec.start();
+    }catch(e){ retroState.listening = false; toast("الصوت مش متاح — دوس المدة من الأزرار"); }
+  }
+  function retroSave(){
+    if(!canRetro()){ toast("تسجيل عطل بعد ما يخلص للمشغل ومهندس الإنتاج بس"); return; }
+    var line = retroLine();
+    if(!line || !retroState.machine || !retroState.fault || !retroState.mins){ toast("كمّل: ماكينة، عطل، مدة"); return; }
+    var now = Math.floor(Date.now()/60000)*60000, mins = retroState.mins;
+    var who = identityReady() ? identityLabel() : (currentUser.role + " خط " + line);
+    var nf = { id: nextId++, line: line, machine: retroState.machine, title: retroState.fault,
+      plannedStop:false, unknown: retroState.fault === "مش عارف العطل لسه", realFault:"", manualMins: mins,
+      needs:"", fixedBy:"", voiceTranscript: retroState.voiceText || "",
+      desc:"اتسجل بعد ما العطل خلص من أيقونة «تسجيل عطل بعد ما يخلص» — مقفول من الأول، بدايته متراجعة بالمدة ونهايته وقت التسجيل.",
+      startedBy: who, startedAt: now - mins*60000, returnedBy: who, returnedAt: now,
+      stopped:true, status:"done", rootCause:"", rootCauseBy:"", parts:[] };
+    faults.unshift(nf); syncFaultRegister(nf);
+    triggerAlarm("done", nf);
+    toast("اتسجل العطل المقفول: خط " + line + " · " + nf.machine + " — " + nf.title + " · " + mins + " دقيقة");
+    retroState.machine=""; retroState.fault=""; retroState.mins=0; retroState.voiceText="";
+    renderBoard(); if(typeof renderOpPage === "function") renderOpPage(); renderRetro(); enforceRoleLock();
+    if(currentUser.role === "مهندس إنتاج") showPage("board"); else showPage("retro", true);
+  }
 
   /* ============ إنتاج الساعة — قراءة العداد التراكمية ============
      المشغل على خطه بس (من بطاقة دخوله)، وباقي الأدوار تختار خط.
