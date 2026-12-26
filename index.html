@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-2" />
+<meta name="app-version" content="2026-12-26-3" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-2";
+(function(){var V="2026-12-26-3";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -421,8 +421,8 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
      والمشغل عمره ما يشوف غير صفحاته (صوت بس + إنتاج الساعة + حسابي) مهما حصل بعد أي تسجيل */
   body:not(.pages-ready) #pageNav [data-nav]:not([data-nav="account"]),
   body:not(.pages-ready) [data-page]:not([data-page="account"]){display:none !important}
-  body.role-operator #pageNav [data-nav]:not([data-nav="voice"]):not([data-nav="retro"]):not([data-nav="production"]):not([data-nav="shift1"]):not([data-nav="shift2"]):not([data-nav="shift3"]):not([data-nav="daily"]):not([data-nav="account"]),
-  body.role-operator [data-page]:not([data-page="voice"]):not([data-page="retro"]):not([data-page="production"]):not([data-page="shift1"]):not([data-page="shift2"]):not([data-page="shift3"]):not([data-page="daily"]):not([data-page="account"]){display:none !important}
+  body.role-operator #pageNav [data-nav]:not([data-nav="voice"]):not([data-nav="retro"]):not([data-nav="production"]):not([data-nav="shift1"]):not([data-nav="shift2"]):not([data-nav="shift3"]):not([data-nav="daily"]),
+  body.role-operator [data-page]:not([data-page="voice"]):not([data-page="retro"]):not([data-page="production"]):not([data-page="shift1"]):not([data-page="shift2"]):not([data-page="shift3"]):not([data-page="daily"]){display:none !important}
   .page-title{
     display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:16px 2px 0;
   }
@@ -1764,7 +1764,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   var PLANNED_ROLES = ["مهندس إنتاج","مدير إنتاج"];
   /* كل واحد يفتح على صفحته بس: المشغل صفحته وخطه واسمه، وكل دور يشوف صفحاته المسموحة بس */
   var ROLE_PAGES = {
-    "مشغل": ["voice","retro","production","shift1","shift2","shift3","daily","account"],
+    "مشغل": ["voice","retro","production","shift1","shift2","shift3","daily"],
     "مهندس إنتاج": ["home","retro","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
     "مهندس صيانة": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
     "مدير إنتاج": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
