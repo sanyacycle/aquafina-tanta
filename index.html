@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-15" />
+<meta name="app-version" content="2026-12-26-16" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-15";
+(function(){var V="2026-12-26-16";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -5946,13 +5946,23 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var ov = $("installOverlay");
     if(ov) ov.classList.remove("show");
   }
+  function appAlreadyInstalled(){
+    if(isStandaloneApp()) return true;
+    try{ if(localStorage.getItem("aqInstalled")==="1") return true; }catch(e){}
+    return false;
+  }
   function refreshInstallButtons(){
-    var done = isStandaloneApp();
+    var done = appAlreadyInstalled();
     var btns = document.querySelectorAll(".js-install");
     for(var i=0;i<btns.length;i++){
-      btns[i].classList.toggle("installed", done);
+      btns[i].style.display = done ? "none" : "";
       var small = btns[i].querySelector("small");
-      if(small) small.textContent = done ? "التطبيق مثبت على الشاشة الرئيسية" : (window.__installPrompt ? "نافذة التثبيت جاهزة — دوس هنا" : "تثبيت على الشاشة الرئيسية — أندرويد وآيفون");
+      if(small) small.textContent = window.__installPrompt ? "نافذة التثبيت جاهزة — دوس هنا" : "تثبيت على الشاشة الرئيسية — أندرويد وآيفون";
+    }
+    if(!done && navigator.getInstalledRelatedApps){
+      navigator.getInstalledRelatedApps().then(function(apps){
+        if(apps && apps.length){ try{localStorage.setItem("aqInstalled","1");}catch(e){} refreshInstallButtons(); }
+      }).catch(function(){});
     }
   }
   function handleInstallClick(){
@@ -5967,6 +5977,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       if(choice && choice.then){
         choice.then(function(res){
           if(res && res.outcome === "accepted"){
+            try{localStorage.setItem("aqInstalled","1");}catch(e){}
             toast("تمام — «أكوافينا طنطا» بيتثبت دلوقتي على الشاشة الرئيسية");
           } else {
             openInstallSheet();
@@ -6007,6 +6018,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(ov) ov.addEventListener("click", function(e){ if(e.target === ov) closeInstallSheet(); });
     document.addEventListener("install-available", refreshInstallButtons);
     document.addEventListener("app-installed", function(){
+      try{localStorage.setItem("aqInstalled","1");}catch(e){}
       closeInstallSheet(); refreshInstallButtons();
       toast("تمام — «أكوافينا طنطا» اتثبت على الشاشة الرئيسية");
     });
