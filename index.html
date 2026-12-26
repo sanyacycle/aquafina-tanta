@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-13" />
+<meta name="app-version" content="2026-12-26-14" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-13";
+(function(){var V="2026-12-26-14";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -916,6 +916,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     <button type="button" data-nav="account">حسابي</button>
     <button type="button" data-nav="admin">الإدارة</button>
     <button type="button" data-nav="adminchat">شات الإدارة</button>
+    <button type="button" data-nav="owner">لوحة تحكم المالك</button>
   </nav>
 
   <!-- تنبيه لطيف عند رأس الساعة: سجّل قراءة العداد — بيظهر أول 10 دقايق من كل ساعة بس -->
@@ -1468,6 +1469,11 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     </div>
   </section>
 
+  <section data-page="owner" aria-labelledby="h-owner">
+    <div class="sec-head"><h2 id="h-owner">لوحة تحكم المالك — محمد</h2></div>
+    <div id="ownerPanel"></div>
+  </section>
+
   <!-- شات الإدارة: طلبات عربية لمدير الإنتاج ومدير المصنع بس — فهم + ملخص + تأكيد + سجل تدقيق داخل الجلسة -->
   <section data-page="adminchat" aria-labelledby="h-adminchat">
     <div class="sec-head">
@@ -1765,15 +1771,19 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
 
   /* ============ بطاقة الدخول — الهوية اللي بتتسجل لوحدها في كل تسجيل ============ */
-  var ROLES = ["مشغل","مهندس إنتاج","مهندس صيانة","مدير إنتاج","مدير صيانة","مدير مصنع","مدير P&S","فني صيانة كهربية","فني صيانة ميكانيكية","مدخل بيانات"];
+  var ROLES = ["مالك التطبيق","مشغل","مهندس إنتاج","مهندس صيانة","مدير إنتاج","مدير صيانة","مدير مصنع","مدير P&S","فني صيانة كهربية","فني صيانة ميكانيكية","مدخل بيانات"];
   /* ============ صلاحية «مخطط» — مهندس إنتاج ومدير إنتاج بس ============
      قاعدة محمد الصريحة: مهندسين الإنتاج ومدير الإنتاج فقط يقدروا يعلّموا أي وقفة «مخطط»،
      أو يضيفوا/يشيلوا حاجة من قايمة مخطط النهاردة، أو يلغوا علامة مخطط.
      صيانة لا — مدير صيانة لا — مشغل لا — مدير مصنع لا — أي حد تاني لا.
      البحث التلقائي في السكيدول مش قرار من اللي بيبلّغ: هو بيتبع القايمة اللي ظبطها الدوران دول بس */
-  var PLANNED_ROLES = ["مهندس إنتاج","مدير إنتاج"];
+  var PLANNED_ROLES = ["مالك التطبيق","مهندس إنتاج","مدير إنتاج"];
+  var EDIT_FAULT_ROLES = ["مالك التطبيق","مهندس إنتاج","مهندس صيانة","مدير إنتاج","مدير صيانة","مدير مصنع","مدير P&S"];
+  function canEditFault(){ return EDIT_FAULT_ROLES.indexOf(currentUser.role) !== -1; }
+  function isOwner(){ return currentUser.role === "مالك التطبيق"; }
   /* كل واحد يفتح على صفحته بس: المشغل صفحته وخطه واسمه، وكل دور يشوف صفحاته المسموحة بس */
   var ROLE_PAGES = {
+    "مالك التطبيق": ["owner","home","voice","retro","shifteff","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
     "مشغل": ["voice","retro","production","shift1","shift2","shift3","daily"],
     "مهندس إنتاج": ["home","retro","shifteff","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
     "مهندس صيانة": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
@@ -1785,7 +1795,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     "فني صيانة ميكانيكية": ["board","register","account"],
     "مدخل بيانات": ["production","shift1","shift2","shift3","daily","yesterday","register","board","account"]
   };
-  var ROLE_LANDING = {"مشغل":"voice","مهندس إنتاج":"home","مهندس صيانة":"home","مدير إنتاج":"home","مدير صيانة":"home","مدير مصنع":"home","مدير P&S":"home","فني صيانة كهربية":"board","فني صيانة ميكانيكية":"board","مدخل بيانات":"production"};
+  var ROLE_LANDING = {"مالك التطبيق":"owner","مشغل":"voice","مهندس إنتاج":"home","مهندس صيانة":"home","مدير إنتاج":"home","مدير صيانة":"home","مدير مصنع":"home","مدير P&S":"home","فني صيانة كهربية":"board","فني صيانة ميكانيكية":"board","مدخل بيانات":"production"};
   function allowedPages(){ return identityReady() ? (ROLE_PAGES[currentUser.role] || ["account"]) : ["account"]; }
   function landingPage(){ return identityReady() ? (ROLE_LANDING[currentUser.role] || "account") : "account"; }
   function applyPagePermissions(){
@@ -2318,7 +2328,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
      (بوزر/سارينة للجديد، جرس نجاح للإغلاق) بيتكرر لحد التأكيد + نطق بالصوت بيقول
      الخط والماكينة والعطل. بيروح لأدوار الإنتاج والصيانة والفنيين والإدارة —
      المشغل لا. الصوت بيبدأ/بيستأنف مع أول تفاعل من المستخدم (شرط المتصفحات) */
-  var ALARM_ROLES = ["مهندس إنتاج","مهندس صيانة","مدير إنتاج","مدير صيانة","فني صيانة كهربية","فني صيانة ميكانيكية","مدير مصنع","مدير P&S"];
+  var ALARM_ROLES = ["مالك التطبيق","مهندس إنتاج","مهندس صيانة","مدير إنتاج","مدير صيانة","فني صيانة كهربية","فني صيانة ميكانيكية","مدير مصنع","مدير P&S"];
   var alarmSettings = { on:true, sound:"buzzer", volume:0.8 };
   var alarmLog = [];
   var alarmNextId = 1;
@@ -2621,6 +2631,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     });
     if(p === "adminchat" && typeof renderAdminChat === "function") renderAdminChat();
     if(p === "retro" && typeof renderRetro === "function") renderRetro();
+    if(p === "owner" && typeof renderOwnerPanel === "function") renderOwnerPanel();
     if(p === "shifteff" && typeof renderProdEngShiftSummary === "function") renderProdEngShiftSummary();
     if(typeof renderShiftStrips === "function") renderShiftStrips();
     if(!keepScroll) window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2843,10 +2854,12 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       .slice().sort(function(a,b){ return b.returnedAt - a.returnedAt; });
     var __closedHtml = __closed.length ? '<div class="empty-board" style="text-align:right"><b>اشتغلنا النهاردة (' + __closed.length + ')</b>' + __closed.map(function(f){
         return '<div style="border-top:1px dashed var(--line);padding:6px 0;font-weight:800">خط ' + esc(f.line) + ' · ' + esc(f.machine) + ' — ' + esc(f.title)
-          + '<br>بدأ ' + fmtTime(f.startedAt) + ' · اشتغلنا ' + fmtTime(f.returnedAt) + ' · ' + fmt(Math.max(0,Math.round((f.returnedAt-f.startedAt)/60000))) + ' دقيقة</div>';
+          + '<br>بدأ ' + fmtTime(f.startedAt) + ' · اشتغلنا ' + fmtTime(f.returnedAt) + ' · ' + fmt(Math.max(0,Math.round((f.returnedAt-f.startedAt)/60000))) + ' دقيقة'
+          + (canEditFault() ? editFaultFormHtml(f) : '') + '</div>';
       }).join("") + '</div>' : '';
     if(!list.length){
       $("board").innerHTML = '<div class="empty-board">لا توجد أعطال مفتوحة الآن</div>' + __closedHtml;
+      bindEditFaultForms(document);
       return;
     }
     $("board").innerHTML = list.map(function(f){
@@ -2984,6 +2997,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
 
     persistState();
     function findFault(id){ for(var j=0;j<faults.length;j++){ if(faults[j].id === id) return faults[j]; } return null; }
+    bindEditFaultForms(document);
     document.querySelectorAll("[data-markplan]").forEach(function(btn){
       btn.addEventListener("click", function(){
         var f = findFault(+btn.getAttribute("data-markplan"));
@@ -3123,6 +3137,71 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     });
   }
 
+
+  /* تعديل العطل بعد «اشتغلنا» — للمالك والمديرين والمهندسين بس */
+  function toLocalInput(ts){ if(!ts) return ""; var d=new Date(ts), pad=function(n){return (n<10?"0":"")+n;};
+    return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes()); }
+  function editFaultFormHtml(f){
+    return '<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:900">✏️ تعديل العطل والوقت</summary>'
+      + '<div style="display:grid;gap:8px;margin-top:8px">'
+      + '<input type="text" class="mini-inp" data-edit-title="'+f.id+'" value="'+esc(f.title||"")+'" aria-label="اسم العطل" placeholder="اسم العطل" />'
+      + '<label style="font-weight:800">بدأ <input type="datetime-local" class="mini-inp" data-edit-start="'+f.id+'" value="'+toLocalInput(f.startedAt)+'" /></label>'
+      + '<label style="font-weight:800">اشتغلنا <input type="datetime-local" class="mini-inp" data-edit-end="'+f.id+'" value="'+toLocalInput(f.returnedAt)+'" /></label>'
+      + '<label style="font-weight:800">أو مدة العطل بالدقيقة <input type="number" min="1" class="mini-inp" data-edit-mins="'+f.id+'" placeholder="مثال 35 — لو كتبتها هتتحسب من وقت البداية" /></label>'
+      + '<button type="button" class="btn-small" data-edit-save="'+f.id+'">حفظ التعديل</button></div></details>';
+  }
+  function bindEditFaultForms(root){
+    (root||document).querySelectorAll("[data-edit-save]").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        if(!canEditFault()){ toast("التعديل للمالك والمديرين والمهندسين بس"); return; }
+        var id=+btn.getAttribute("data-edit-save"), f=null;
+        faults.forEach(function(x){ if(x.id===id) f=x; });
+        if(!f) return;
+        var scope=btn.closest("details")||document;
+        var t=scope.querySelector('[data-edit-title="'+id+'"]'), st=scope.querySelector('[data-edit-start="'+id+'"]'),
+            en=scope.querySelector('[data-edit-end="'+id+'"]'), mn=scope.querySelector('[data-edit-mins="'+id+'"]');
+        if(t && t.value.trim()){ f.title=t.value.trim(); f.realFault=f.title; }
+        var startTs=st&&st.value?new Date(st.value).getTime():f.startedAt;
+        var endTs=en&&en.value?new Date(en.value).getTime():f.returnedAt;
+        if(mn && +mn.value>0){ f.manualMins=Math.round(+mn.value); endTs=startTs+f.manualMins*60000; }
+        else f.manualMins=null;
+        if(!startTs || !endTs || endTs<=startTs){ toast("وقت «اشتغلنا» لازم يكون بعد وقت بداية العطل"); return; }
+        f.startedAt=startTs; f.returnedAt=endTs; f.status="done";
+        f.editedBy=identityLabel(); f.editedAt=Date.now();
+        syncFaultRegister(f); syncFaultDetails(f); syncFaultClose(f);
+        persistState(); renderBoard(); if(typeof renderOwnerPanel==="function" && currentPage==="owner") renderOwnerPanel();
+        toast("اتعدّل العطل — المدة "+fmt(Math.round((endTs-startTs)/60000))+" دقيقة واتبعت للشيت");
+      });
+    });
+  }
+  /* لوحة تحكم المالك: أعطال وأوقات + مستخدمين وصلاحيات + إعدادات */
+  function renderOwnerPanel(){
+    var el=$("ownerPanel"); if(!el) return;
+    if(!isOwner()){ el.innerHTML='<div class="empty-board">اللوحة دي لمالك التطبيق بس</div>'; return; }
+    var per=dayPeriod("today");
+    var today=faults.filter(function(f){ return f.startedAt>=per.from-86400000; }).slice(0,30);
+    var names={}; faults.forEach(function(f){ if(f.startedBy) names[f.startedBy]=1; if(f.returnedBy) names[f.returnedBy]=1; });
+    el.innerHTML =
+      '<div class="empty-board" style="text-align:right"><b>👑 إنت مالك التطبيق يا محمد</b><br>تقدر تعدّل أي عطل ووقته بعد «اشتغلنا»، وتشوف المستخدمين، وتفتح الإعدادات. الهوية لسه تجريبية من غير رمز — أي حد يختار دور المالك يقدر يدخل، فالحماية الحقيقية محتاجة حسابات على السيرفر قبل المحاسبة الرسمية.</div>'
+      + '<h3 style="margin:16px 0 8px">تعديل الأعطال والأوقات</h3>'
+      + (today.length? today.map(function(f){
+          return '<div class="empty-board" style="text-align:right;margin-bottom:8px"><b>خط '+esc(f.line)+' · '+esc(f.machine)+' — '+esc(f.title)+'</b>'
+            +'<br>بدأ '+fmtTime(f.startedAt)+(f.returnedAt?' · اشتغلنا '+fmtTime(f.returnedAt)+' · '+fmt(Math.max(0,Math.round((f.returnedAt-f.startedAt)/60000)))+' دقيقة':' · لسه مفتوح')
+            +(f.editedBy?'<br>آخر تعديل: '+esc(f.editedBy):'')+editFaultFormHtml(f)+'</div>';
+        }).join("") : '<div class="empty-board">مفيش أعطال مسجلة لسه</div>')
+      + '<h3 style="margin:16px 0 8px">المستخدمين والصلاحيات</h3>'
+      + '<div class="empty-board" style="text-align:right">اللي سجّلوا أعطال: '+(Object.keys(names).length?Object.keys(names).map(esc).join(" · "):"لسه مفيش")
+      + '<br>الممنوعين من قراءة إنتاج: '+((typeof BLOCKED_READERS!=="undefined"&&BLOCKED_READERS.length)?BLOCKED_READERS.map(function(x){return esc(x.name)+" خط "+esc(x.line);}).join(" · "):"مفيش")
+      + '<br><button type="button" class="btn-small" data-owner-go="adminchat" style="margin-top:8px">منع / سماح من شات الإدارة</button></div>'
+      + '<h3 style="margin:16px 0 8px">الإعدادات</h3>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+      + '<button type="button" class="btn-small" data-owner-go="admin">إعدادات السكيدول والكفاءة</button>'
+      + '<button type="button" class="btn-small" data-owner-go="schedule">السكيدول</button>'
+      + '<button type="button" class="btn-small" data-owner-go="board">لوحة الأعطال</button>'
+      + '<button type="button" class="btn-small" data-owner-go="account">حسابي</button></div>';
+    bindEditFaultForms(el);
+    el.querySelectorAll("[data-owner-go]").forEach(function(b){ b.addEventListener("click",function(){ showPage(b.getAttribute("data-owner-go")); }); });
+  }
   document.querySelectorAll("#boardFilters .filter").forEach(function(b){
     b.addEventListener("click", function(){
       document.querySelectorAll("#boardFilters .filter").forEach(function(x){ x.classList.remove("sel"); });
@@ -5306,7 +5385,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
      المشغل على خطه بس، مهندس إنتاج، مهندس صيانة، مدير إنتاج، مدير صيانة،
      مدير مصنع، مدير P&S، مدخل بيانات — وفنيو الكهرباء والميكانيكا
      مش بيوصلهم إشعار الإنتاج أصلًا */
-  var PROD_NOTIFY_ROLES = ["مهندس إنتاج","مهندس صيانة","مدير إنتاج","مدير صيانة","مدير مصنع","مدير P&S","مدخل بيانات"];
+  var PROD_NOTIFY_ROLES = ["مالك التطبيق","مهندس إنتاج","مهندس صيانة","مدير إنتاج","مدير صيانة","مدير مصنع","مدير P&S","مدخل بيانات"];
   var TECH_ROLES = ["فني صيانة كهربية","فني صيانة ميكانيكية"];
   function isTechRole(r){ return TECH_ROLES.indexOf(r || "") !== -1; }
   /* منع قراءة مؤكد من شات الإدارة — بيأثر داخل جلسة التجربة دي بس */
@@ -5679,7 +5758,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
      الشات بيفهم الطلب العربي، يلخّصه، ويطلب تأكيد قبل أي تغيير صلاحيات،
      وكل طلب بيتسجل في سجل تدقيق داخل الجلسة. الشات مش بيغيّر كود ولا صلاحيات
      حقيقية: في النسخة الحية الطلبات المؤكدة بتروح لروبوت المراقبة/الإدارة للتنفيذ */
-  var ADMIN_CHAT_ROLES = ["مدير إنتاج","مدير مصنع"];
+  var ADMIN_CHAT_ROLES = ["مالك التطبيق","مدير إنتاج","مدير مصنع"];
   var CHAT_MSGS = [];
   var ADMIN_AUDIT = [];
   var chatReqNextId = 1;
