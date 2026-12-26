@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-16" />
+<meta name="app-version" content="2026-12-26-17" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-16";
+(function(){var V="2026-12-26-17";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1054,12 +1054,13 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
           <button type="button" id="opRetryBtn" style="flex:1;padding:12px;border-radius:12px;font:inherit;font-weight:900">قول تاني</button>
         </div>
       </div>
-      <textarea id="opTranscriptEdit" style="display:none" aria-hidden="true"></textarea>
+      <label for="opTranscriptEdit" style="display:block;margin-top:12px;font-weight:900;font-size:16px">الكلام مكتوب هنا — عدّله أو اكتب بنفسك:</label>
+      <textarea id="opTranscriptEdit" rows="3" placeholder="اكتب العطل هنا لو مش هتتكلم… مثال: الليبل واقف على ضبط القطعية" style="width:100%;margin-top:8px;border:2px solid var(--blue);border-radius:14px;padding:14px;font:inherit;font-size:17px;font-weight:700;line-height:1.8;background:var(--surface);color:inherit"></textarea>
       <audio class="voice-audio" id="opAudio" style="display:none"></audio>
       <input type="file" id="opPhotoInput" accept="image/*" style="display:none" />
       <img id="opPhotoPreview" alt="" style="display:none" />
       <span id="opPhotoStatus" style="display:none"></span>
-      <h3 style="margin:22px 0 4px;font-size:22px;font-weight:900">أو دوس على الماكينة اللي واقفة، وبعدها دوس العطل — هيتسجل على طول</h3>
+      <h3 style="margin:22px 0 4px;font-size:22px;font-weight:900">أو دوس على الماكينة اللي واقفة، وبعدها اختر العطل</h3>
       
       <div id="opFaultPanel"></div>
       <div id="opMachineGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px"></div>
@@ -4498,23 +4499,42 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var choices = ["توقف كامل"].concat(hist.filter(function(c){return c!=="توقف كامل";})).concat(["مش عارف العطل لسه"]);
     var _grid=$("opMachineGrid"); if(_grid) _grid.style.display="none";
     panel.innerHTML = '<div style="margin:16px 0;padding:16px;border:3px solid var(--blue);border-radius:16px;background:var(--surface,#fff)">'
-      + '<div style="font-size:22px;font-weight:900;margin-bottom:12px">' + esc(machine) + ' — إيه العطل؟ دوس واحدة وهتتسجل على طول</div>'
+      + '<div style="font-size:22px;font-weight:900;margin-bottom:12px">' + esc(machine) + ' — إيه العطل؟ اختر واحدة</div>'
       + '<div style="display:grid;grid-template-columns:1fr;gap:10px">'
       + choices.map(function(c){ return '<button type="button" data-op-fault="' + esc(c) + '" style="padding:20px 14px;font:inherit;font-size:19px;font-weight:900;border-radius:14px;border:2px solid var(--blue);background:#eff6ff;color:inherit;text-align:right;min-height:64px">' + esc(c) + '</button>'; }).join("")
       + '</div><button type="button" id="opFaultCancel" style="margin-top:12px;padding:14px 22px;border-radius:12px;font:inherit;font-size:17px;font-weight:900">رجوع للماكينات</button></div>';
     panel.querySelectorAll("[data-op-fault]").forEach(function(b){
-      b.addEventListener("click", function(){ opRegisterTapFault(line, machine, b.getAttribute("data-op-fault")); });
+      b.addEventListener("click", function(){ opConfirmTapFault(line, machine, b.getAttribute("data-op-fault")); });
     });
     $("opFaultCancel").addEventListener("click", function(){ opSelMachine=""; panel.innerHTML=""; var g=$("opMachineGrid"); if(g) g.style.display="grid"; });
     if(!keep){ try{ panel.scrollIntoView({behavior:"auto", block:"start"}); }catch(e){ panel.scrollIntoView(); } }
   }
-  function opRegisterTapFault(line, machine, title){
+
+  function opConfirmTapFault(line, machine, title){
+    var panel = $("opFaultPanel"); if(!panel) return;
+    panel.innerHTML = '<div style="margin:16px 0;padding:16px;border:3px solid var(--blue);border-radius:16px;background:var(--surface,#fff)">'
+      + '<div style="font-size:22px;font-weight:900;margin-bottom:12px">' + esc(machine) + ' — ' + esc(title) + '</div>'
+      + '<label style="display:block;font-weight:900;font-size:16px">اكتب اللي حصل (اختياري — لو مش هتكتب، سيبها فاضية والعطل هيتسجل بس)</label>'
+      + '<textarea id="opFaultNote" rows="3" placeholder="مثال: بنغيّر بلية وبننضف الماكينة" style="width:100%;margin-top:8px;border:2px solid var(--blue);border-radius:14px;padding:14px;font:inherit;font-size:17px;font-weight:700;line-height:1.8;background:var(--surface);color:inherit"></textarea>'
+      + '<label style="display:block;font-weight:900;font-size:16px;margin-top:14px">الوقت المتوقع للتشغيل (اختياري)</label>'
+      + '<input id="opFaultExpected" type="text" placeholder="مثال: 30 دقيقة — أو الساعة 5:30" style="width:100%;margin-top:8px;border:2px solid var(--blue);border-radius:14px;padding:14px;font:inherit;font-size:17px;font-weight:700;background:var(--surface);color:inherit" />'
+      + '<button type="button" id="opFaultSave" style="width:100%;margin-top:16px;padding:18px;font:inherit;font-size:20px;font-weight:900;border:0;border-radius:14px;background:var(--ok,#16a34a);color:#fff">سجّل العطل</button>'
+      + '<button type="button" id="opFaultBack" style="margin-top:12px;padding:14px 22px;border-radius:12px;font:inherit;font-size:17px;font-weight:900">رجوع للعطل</button></div>';
+    try{ panel.scrollIntoView({behavior:"auto", block:"start"}); }catch(e){}
+    $("opFaultBack").addEventListener("click", function(){ opPickMachine(line, machine, true); });
+    $("opFaultSave").addEventListener("click", function(){
+      var note = ($("opFaultNote").value || "").trim();
+      var expected = ($("opFaultExpected").value || "").trim();
+      opRegisterTapFault(line, machine, title, note, expected);
+    });
+  }
+  function opRegisterTapFault(line, machine, title, note, expected){
     var dup = faults.filter(function(x){ return x.line===line && x.machine===machine && x.status!=="done"; })[0];
     if(dup){ syncFaultRegister(dup); toast(machine + " مسجلة واقفة أصلًا — بعتها للإدارة تاني، ولما ترجع دوس «اشتغلنا» فوق"); opSelMachine=""; $("opFaultPanel").innerHTML=""; var _g0=$("opMachineGrid"); if(_g0) _g0.style.display="grid"; renderOpPage(); return; }
     var who = identityReady() ? identityLabel() : ("مشغل خط " + line);
     var nf = { id: nextId++, line: line, machine: machine, title: title,
       plannedStop:false, unknown: title==="مش عارف العطل لسه", realFault:"", manualMins:null,
-      needs:"", fixedBy:"", voiceTranscript:"", desc:"اتسجل بدوسة على الماكينة من صفحة المشغل.",
+      needs:"", fixedBy:"", voiceTranscript: note || "", expectedRestart: expected || "", desc:"اتسجل بدوسة على الماكينة من صفحة المشغل." + (note ? " اللي حصل: " + note : "") + (expected ? " الوقت المتوقع للتشغيل: " + expected : ""),
       startedBy: who, startedAt: Date.now(), returnedBy:null, returnedAt:null,
       stopped:true, status:"new", rootCause:"", rootCauseBy:"", parts:[] };
     faults.unshift(nf); syncFaultRegister(nf);
@@ -4539,7 +4559,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(openFaults.length){
       area.innerHTML = openFaults.map(function(f){
         return '<div class="op-open"><div class="oo-title">واقفين على: ' + esc(f.machine) + ' — ' + esc(f.title) + '</div>'
-        + '<div class="oo-meta">واقف من <span data-live-elapsed="' + f.startedAt + '">' + fmtDur(Date.now() - f.startedAt) + '</span>' + (f.needs ? ' · محتاج ' + esc(f.needs) : '') + '</div>'
+        + '<div class="oo-meta">واقف من <span data-live-elapsed="' + f.startedAt + '">' + fmtDur(Date.now() - f.startedAt) + '</span>' +(f.needs ? ' · محتاج ' + esc(f.needs) : '') + (f.expectedRestart ? ' · المتوقع يشتغل: ' + esc(f.expectedRestart) : '') + '</div>'
         + (f.comingTech ? '<div class="op-coming">' + RUN_SVG + '<span>' + esc(f.comingTech) + ' جاي لك دلوقتي</span></div>' : '')
         + '<button type="button" class="op-run-btn" data-op-run="' + f.id + '">اشتغلنا</button></div>';
       }).join("");
@@ -4605,28 +4625,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       opState.timerInt = setInterval(opTimerTick, 500); opTimerTick();
       opSetStatus(recogStarted ? "بيسمع… اتكلم جملة واحدة بالمصري عادي" : "الصوت مش متاح في المتصفح ده — دوس «خلاص» وسجّل بالدوس على الماكينة اللي واقفة تحت.", true);
     }
-    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined"){
-      navigator.mediaDevices.getUserMedia({ audio:true }).then(function(stream){
-        opState.stream = stream;
-        try{
-          var mr = new MediaRecorder(stream);
-          mr.ondataavailable = function(e){ if(e.data && e.data.size) opState.chunks.push(e.data); };
-          mr.onstop = function(){
-            if(opState.chunks.length){
-              var blob = new Blob(opState.chunks, { type: mr.mimeType || "audio/webm" });
-              opState.audioUrl = URL.createObjectURL(blob);
-              var au = $("opAudio"); au.src = opState.audioUrl; au.classList.add("show");
-              opSetStatus("خلص التسجيل — اسمعه من المشغل فوق، وبص على اللي النموذج فهمه، وبعدين دوس «سجّل»", false);
-            }
-          };
-          mr.start(); opState.rec = mr;
-        }catch(e){ opState.rec = null; }
-        beginUi();
-      }).catch(function(){
-        opState.rec = null; beginUi();
-        opSetStatus(recogStarted ? "إذن الميكروفون للصوت اترفض — التعرف على الكلام بس هو اللي شغال" : "إذن الميكروفون اترفض — فعّله من إعدادات المتصفح", true);
-      });
-    } else { beginUi(); }
+    beginUi(); /* التعرف على الكلام بس — من غير تسجيل صوت ينافسه على الميكروفون ويخنق النص */
   }
   function stopOpRec(autoSubmit){
     if(!opState.recording) return;
