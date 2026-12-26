@@ -1,5 +1,5 @@
 /* أكوافينا طنطا — PWA: كاش أوفلاين لهيكل التطبيق + تنبيهات المتصفح */
-var CACHE = "aquafina-tanta-2026-12-26-6";
+var CACHE = "aquafina-tanta-2026-12-26-7";
 var SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.svg", "./icon-512.svg", "./icon-180.svg", "./favicon.svg"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(SHELL); }).then(function(){ return self.skipWaiting(); }));
