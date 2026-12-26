@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-8" />
+<meta name="app-version" content="2026-12-26-9" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-8";
+(function(){var V="2026-12-26-9";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -4813,7 +4813,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
          أول قراءة = بداية (لا إنتاج)، والـ reset المؤكد يتحسب من الصفر. */
       var prev=null;
       var opStart=function(ts){ var d=new Date(ts); var s=new Date(d.getFullYear(),d.getMonth(),d.getDate(),8,0,0,0); if(d<s) s.setDate(s.getDate()-1); return s.getTime(); };
-      out.forEach(function(e){
+      out.forEach(function(e,__ei){
         var reading=+e.reading;
         /* فجوة عبر بداية يوم تشغيل جديد بأكثر من ساعة: بداية جديدة، لا إنتاج منسوب لليوم */
         if(prev && typeof hourEndOf==="function" && opStart(hourEndOf(e.at)-1)!==opStart(hourEndOf(prev.at)-1)) prev=null;
@@ -4833,7 +4833,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
           var mins=Math.max(1, Math.round(((e.at||0)-(prev.at||0))/60000));
           /* قراءات على رأس الساعة: الفترة بعدد الساعات بين نهايتي الساعتين */
           var heDiff=(typeof hourEndOf==="function") ? Math.round((hourEndOf(e.at)-hourEndOf(prev.at))/60000) : 0;
-          if(heDiff>0) mins=heDiff;
+          mins=heDiff>0?heDiff:60; if(out[__ei+1]&&typeof hourEndOf==="function"&&hourEndOf(out[__ei+1].at)===hourEndOf(e.at)) mins=60; /* قراءة الساعة اللي فاتت اتكتبت متأخرة وبعدها قراءة ساعتها */
           e.expected=LINES[k].realSpeed*(mins/60);
           e.diff=e.hourlyProd-e.expected;
           e.eff=mins<10?null:(e.expected>0?e.hourlyProd/e.expected*100:0);
@@ -4841,7 +4841,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
           e.prevReading=+prev.reading; e.hourlyProd=reading;
           var mins2=Math.max(1, Math.round(((e.at||0)-(prev.at||0))/60000));
           var heDiff2=(typeof hourEndOf==="function") ? Math.round((hourEndOf(e.at)-hourEndOf(prev.at))/60000) : 0;
-          if(heDiff2>0) mins2=heDiff2;
+          mins2=heDiff2>0?heDiff2:60;
           e.expected=LINES[k].realSpeed*(mins2/60);
           e.diff=e.hourlyProd-e.expected;
           e.eff=mins2<10?null:(e.expected>0?e.hourlyProd/e.expected*100:0);
@@ -5258,53 +5258,74 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     start.setDate(start.getDate() - 1); start.setHours(22);
     return { def:SHIFT_DEFS[2], start:start.getTime() };
   }
+  /* توزيع إنتاج القراءات التراكمية على خانات الساعات من غير ما يضيع إنتاج:
+     قراءة أولى بعد ساعتين (2950 لحد 10:00) تتوزع على 09 و10، وقراءة اتكتبت
+     متأخرة فدخلت خانة الساعة اللي بعدها (6550 ثم 8100 وكلاهما خانة 13:00)
+     إنتاجها يروح لأقرب خانة فاضية قبلها (12:00) بدل ما تتغطى وتضيع من الإجمالي.
+     كفاءة الوردية = إجمالي إنتاج الوردية ÷ (ساعات الوردية كاملة × السرعة الحقيقية)
+     مش على الساعات المسجلة بس — 11100 ÷ (7×1850) = 85.7% مش 99.7%. */
+  function shiftSlotProduction(line, start, end){
+    normalizeHourly();
+    var hours=Math.round((end-start)/3600000), slots=[], filled=[], i;
+    for(i=0;i<hours;i++){ slots.push(0); filled.push(false); }
+    var entries=(HOURLY[line]||[]).slice(), prevHe=null, cnt=0, lastHe=0;
+    entries.forEach(function(e,ei){
+      var he=hourEndOf(e.at);
+      if(he<=start){ prevHe=he; return; }
+      if(he>end) return;
+      cnt++; if(he>lastHe) lastHe=he;
+      if(e.hourlyProd===null||e.hourlyProd===undefined){ prevHe=he; return; }
+      var prod=+e.hourlyProd||0;
+      var spanH=(e.expected&&LINES[line].realSpeed)?Math.max(1,Math.round(e.expected/LINES[line].realSpeed)):Math.max(1,Math.round((he-(prevHe===null?start:prevHe))/3600000));
+      /* قراءة بعدها قراءة بنفس نهاية الساعة = قراءة الساعة اللي قبلها اتكتبت متأخرة */
+      var effHe=(entries[ei+1]&&hourEndOf(entries[ei+1].at)===he)?he-3600000:he;
+      var spanStart=effHe-spanH*3600000;
+      if(spanStart>=effHe){
+        /* نفس خانة القراءة اللي قبلها: دي قراءة الساعة اللي فاتت اتكتبت متأخرة */
+        var idx=Math.floor((effHe-1-start)/3600000), placed=false;
+        for(var j=idx-1;j>=0;j--){ if(!filled[j]){ slots[j]+=prod; filled[j]=true; placed=true; break; } }
+        if(!placed && idx>=0 && idx<hours){ slots[idx]+=prod; filled[idx]=true; }
+      } else {
+        var firstIdx=Math.max(0,Math.floor((spanStart-start)/3600000));
+        var lastIdx=Math.min(hours-1,Math.floor((effHe-1-start)/3600000));
+        var n=Math.max(1,lastIdx-firstIdx+1), each=prod/n;
+        /* لو الفترة بدأت قبل الوردية، نصيب ما قبل الوردية ما يدخلش الوردية */
+        var totalSlots=Math.max(1,Math.round((effHe-spanStart)/3600000));
+        each=prod/totalSlots;
+        for(var k=firstIdx;k<=lastIdx;k++){ slots[k]+=each; filled[k]=true; }
+      }
+      prevHe=he;
+    });
+    var tot=slots.reduce(function(a,b){return a+b;},0);
+    var expected=hours*(LINES[line].realSpeed||0);
+    return { slots:slots, filled:filled, total:Math.round(tot), expected:expected,
+             eff:expected>0?tot/expected*100:null, readings:cnt, lastHe:lastHe, hours:hours };
+  }
   function shiftStripHTML(line){
     var sh = shiftAt(Date.now());
-    /* في أول 15 دقيقة بعد نهاية وردية، الشريط يفضل على الوردية اللي خلصت
-       عشان قراءة نهاية الوردية (22:10) تظهر في آخر ساعة منها */
     if(Date.now() - sh.start <= COUNTER_GRACE_MIN*60000){
       var prevEnd = sh.start, prevDef = sh.def.startHour===8 ? SHIFT_DEFS[2] : (sh.def.startHour===15 ? SHIFT_DEFS[0] : SHIFT_DEFS[1]);
       sh = { def:prevDef, start:prevEnd - prevDef.hours*3600000, ended:true };
     }
     var end = sh.start + sh.def.hours * 3600000;
-    var byIdx = {};
-    /* خانة القراءة من نهاية ساعتها: قراءة 20:00 أو 20:xx = ساعة 20–21،
-       وقراءة البداية (من غير إنتاج محسوب) بتظهر في خانتها برقم العداد
-       بدل ما الشريط يقول «ما اتسجلتش» وهي مسجلة فعلًا */
-    normalizeHourly();
-    (HOURLY[line] || []).forEach(function(e){
-      var he = hourEndOf(e.at);
-      if(he <= sh.start || he > end) return;
-      var idx = Math.floor((he - 1 - sh.start) / 3600000);
-      if(idx < 0 || idx >= sh.def.hours) return;
-      var cur = byIdx[idx];
-      if(!cur || (cur.hourlyProd===null||cur.hourlyProd===undefined) || e.at >= cur.at) byIdx[idx] = e;
-    });
-    var tot = 0, totE = 0, cnt = 0;
-    Object.keys(byIdx).forEach(function(k){ cnt++; if(byIdx[k].hourlyProd!==null&&byIdx[k].hourlyProd!==undefined){ tot += byIdx[k].hourlyProd; totE += byIdx[k].expected || 0; } });
+    var r = shiftSlotProduction(line, sh.start, end);
     var slots = "";
     for(var i = 0; i < sh.def.hours; i++){
-      var e = byIdx[i];
-      if(e){
-        var cls = (e.eff === null || e.eff === undefined) ? "mid" : (e.eff >= 95 ? "good" : (e.eff >= 80 ? "mid" : "low"));
-        var slotLabel = 'الساعة ' + HOUR_ORDINALS[i] + ' · قراءة ' + fmtTime(sh.start + (i+1)*3600000);
-        if(e.hourlyProd===null||e.hourlyProd===undefined){
-          slots += '<div class="ss-slot mid"><div class="ss-hour">' + slotLabel + '</div>'
-            + '<div class="ss-val">' + fmt(e.reading) + '<small>قراءة العداد</small></div>'
-            + '<div class="ss-eff">اتسجلت ✓ بداية</div></div>';
-        } else {
-          slots += '<div class="ss-slot ' + cls + '"><div class="ss-hour">' + slotLabel + '</div>'
-            + '<div class="ss-val">' + fmt(e.hourlyProd) + '<small>' + LINES[line].unit + '</small></div>'
-            + '<div class="ss-eff">كفاءة ' + (e.eff === null || e.eff === undefined ? '—' : e.eff.toFixed(1) + '%') + '</div></div>';
-        }
+      var slotLabel = 'الساعة ' + HOUR_ORDINALS[i] + ' · قراءة ' + fmtTime(sh.start + (i+1)*3600000);
+      if(r.filled[i]){
+        var eff = LINES[line].realSpeed ? r.slots[i]/LINES[line].realSpeed*100 : null;
+        var cls = eff===null ? "mid" : (eff >= 95 ? "good" : (eff >= 80 ? "mid" : "low"));
+        slots += '<div class="ss-slot ' + cls + '"><div class="ss-hour">' + slotLabel + '</div>'
+          + '<div class="ss-val">' + fmt(Math.round(r.slots[i])) + '<small>' + LINES[line].unit + '</small></div>'
+          + '<div class="ss-eff">كفاءة ' + (eff===null?'—':eff.toFixed(1)+'%') + '</div></div>';
       } else {
-        slots += '<div class="ss-slot empty"><div class="ss-hour">الساعة ' + HOUR_ORDINALS[i] + ' · قراءة ' + fmtTime(sh.start + (i+1)*3600000) + '</div><div class="ss-val">لسه</div><div class="ss-eff">ما اتسجلتش</div></div>';
+        slots += '<div class="ss-slot empty"><div class="ss-hour">' + slotLabel + '</div><div class="ss-val">لسه</div><div class="ss-eff">ما اتسجلتش</div></div>';
       }
     }
-    return '<div class="shift-strip"><div class="ss-head"><span class="ss-title\">شريط الوردية ' + sh.def.name + (sh.ended ? ' (انتهت — سماح التسجيل)' : '') + ' — خط ' + line + ' (' + LINES[line].sup + ')</span>'
-      + '<span class="ss-total">إجمالي الوردية لحد دلوقتي: <b>' + fmt(tot) + ' ' + LINES[line].unit + '</b>'
-      + (totE ? ' · كفاءة الوردية المرجحة: <b>' + (tot / totE * 100).toFixed(1) + '%</b>' : '')
-      + ' · اتسجلت ' + cnt + ' قراءة في الوردية</span></div>'
+    return '<div class="shift-strip"><div class="ss-head"><span class="ss-title">شريط الوردية ' + sh.def.name + (sh.ended ? ' (انتهت — سماح التسجيل)' : '') + ' — خط ' + line + ' (' + LINES[line].sup + ')</span>'
+      + '<span class="ss-total">إجمالي الوردية: <b>' + fmt(r.total) + ' ' + LINES[line].unit + '</b>'
+      + (r.readings ? ' · كفاءة الوردية: <b>' + r.eff.toFixed(1) + '%</b>' : '')
+      + ' · اتسجلت ' + r.readings + ' قراءة في الوردية</span></div>'
       + '<div class="ss-slots">' + slots + '</div></div>';
   }
   /* صفحات الوردية الأولى/الثانية وإنتاج اليوم — أرقام وأعطال بس، من غير شرح.
@@ -5345,9 +5366,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       }
     });
     var hourRows = "";
-    if(showHours){
+    if(showHours){ var _sr=shiftSlotProduction(line,from,to); if(_sr.readings){ prod=_sr.total; has=true; }
+      var slotR = shiftSlotProduction(line, from, to);
       var byHe = {};
-      (HOURLY[line]||[]).forEach(function(e){ var he2 = hourEndOf(e.at); if(he2 > from && he2 <= to) byHe[he2] = e; });
+      slotR.slots.forEach(function(v, ix){ if(slotR.filled[ix]) byHe[from+(ix+1)*3600000] = { hourlyProd:Math.round(v), reading:null }; });
       /* لحد آخر ساعة اتسجلت بس — ساعات لسه ما جتش ما تظهرش */
       var cap = lastHe ? Math.min(to, lastHe) : to;
       for(var hh = from + 3600000; hh <= cap; hh += 3600000){
@@ -5471,22 +5493,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   function isProdEngineer(){ return identityReady() && currentUser.role === "مهندس إنتاج"; }
   function shiftSummaryFor(line, defIdx, dayKey){
     var w = shiftWindowFor(dayKey || "today", defIdx);
-    normalizeHourly();
-    var prod = 0, expected = 0, cnt = 0, lastHe = 0;
-    (HOURLY[line] || []).forEach(function(e){
-      if(e.hourlyProd === null || e.hourlyProd === undefined) return;
-      var he = hourEndOf(e.at);
-      var spanH = (e.expected && LINES[line].realSpeed) ? (e.expected / LINES[line].realSpeed) : 1;
-      var spanStart = he - spanH * 3600000;
-      var ov = Math.min(he, w.end) - Math.max(spanStart, w.start);
-      if(ov <= 0) return;
-      var frac = ov / (spanH * 3600000);
-      prod += e.hourlyProd * frac;
-      expected += (e.expected || LINES[line].realSpeed * spanH) * frac;
-      if(he > w.start && he <= w.end){ cnt++; if(he > lastHe) lastHe = he; }
-    });
-    return { def:w.def, start:w.start, end:w.end, prod:Math.round(prod), expected:expected,
-             eff: expected > 0 ? prod / expected * 100 : null, readings:cnt, lastHe:lastHe };
+    var r = shiftSlotProduction(line, w.start, w.end);
+    return { def:w.def, start:w.start, end:w.end, prod:r.total, expected:r.expected,
+             eff:r.eff, readings:r.readings, lastHe:r.lastHe };
   }
   function shiftSummaryText(defIdx, dayKey){
     return ["4","5","6","8"].map(function(l){
