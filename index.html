@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-10" />
+<meta name="app-version" content="2026-12-26-11" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-10";
+(function(){var V="2026-12-26-11";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -2049,7 +2049,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     q.slice().forEach(function(payload){
       chain = chain.then(function(){
         if(payload.action === "register_hourly_production" && payload.hourEnd && Date.parse(payload.hourEnd) > Date.now() + 15*60000) return; /* لسه بدري عليها، هتتبعت لوحدها لما يقرب معادها */
-        if(!force && payload._nextTry && payload._nextTry > Date.now()) return; /* إعادة صامتة بمهلة متزايدة، من غير ما نضغط على السيرفر */
+        if(!force && payload._nextTry && payload._nextTry > Date.now() && payload.action !== "register" && payload.action !== "close") return; /* العطل المفتوح ما يستناش مهلة إعادة — الألارم عند المهندس واقف عليه */ /* إعادة صامتة بمهلة متزايدة، من غير ما نضغط على السيرفر */
         return sheetPost(payload).then(function(){
           sent++; saveSyncQueue(syncQueue().filter(function(x){ return x.clientEventId !== payload.clientEventId; }));
           markSynced(payload);
@@ -2159,12 +2159,11 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   function pullFromSheet(){
     if(pullRunning) return Promise.resolve(false);
     pullRunning = true;
-    return Promise.all([
-      sheetPost({ action:"list", limit:100 }).catch(function(){ return null; }),
-      sheetPost({ action:"list_hourly_production", limit:100 }).catch(function(){ return null; })
-    ]).then(function(res){
+    /* الأعطال تتعالج وتطلع ألارم أول ما توصل — ما تستناش قراءات العداد */
+    var hourlyPromise = sheetPost({ action:"list_hourly_production", limit:100 }).catch(function(){ return null; });
+    return sheetPost({ action:"list", limit:100 }).catch(function(){ return null; }).then(function(faultRes){
       var changed = false;
-      var faultItems = res[0] && (Array.isArray(res[0].items) ? res[0].items : (Array.isArray(res[0].records) ? res[0].records : null));
+      var faultItems = faultRes && (Array.isArray(faultRes.items) ? faultRes.items : (Array.isArray(faultRes.records) ? faultRes.records : null));
       if(faultItems){
         faultItems.slice().reverse().forEach(function(it){
           if(it.open === undefined) it.open = !it.restartedAt;
@@ -2183,13 +2182,15 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
               comingTech:it.comingBy || "", fixedBy:it.fixedBy || "", needs:it.needed || "", rootCause:"", parts:[] };
             faults.unshift(ex);
             changed = true;
+            /* لو أول سحب حصل قبل الدخول أو الألارم مقفول، ما نعلّمش «اتشاف» — الألارم يطلع أول ما الدور يبقى مهندس/مدير */
+            var canFire = typeof alarmCanFire === "function" && alarmCanFire();
             if(it.open){
-              if(!alarmSeen[alarmSeenKey("new", it.id)] && recent(stoppedTs) && typeof triggerAlarm === "function") triggerAlarm("new", ex);
-              else markAlarmSeen("new", it.id);
+              if(!alarmSeen[alarmSeenKey("new", it.id)] && recent(stoppedTs) && canFire) triggerAlarm("new", ex);
+              else if(!recent(stoppedTs)) markAlarmSeen("new", it.id);
             } else {
               markAlarmSeen("new", it.id);
-              if(!alarmSeen[alarmSeenKey("done", it.id)] && recent(restartedTs) && typeof triggerAlarm === "function") triggerAlarm("done", ex);
-              else markAlarmSeen("done", it.id);
+              if(!alarmSeen[alarmSeenKey("done", it.id)] && recent(restartedTs) && canFire) triggerAlarm("done", ex);
+              else if(!recent(restartedTs)) markAlarmSeen("done", it.id);
             }
             return;
           }
@@ -2202,16 +2203,22 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
             ex.status = "done"; ex.returnedAt = restartedTs || Date.now();
             ex.returnedBy = it.fixedBy || ex.returnedBy; ex.fixedBy = it.fixedBy || ex.fixedBy || "";
             ex.syncStatus = "اتسجل في الشيت"; changed = true;
-            if(!alarmSeen[alarmSeenKey("done", it.id)] && typeof triggerAlarm === "function") triggerAlarm("done", ex);
-            else markAlarmSeen("done", it.id);
+            if(!alarmSeen[alarmSeenKey("done", it.id)] && typeof alarmCanFire === "function" && alarmCanFire()) triggerAlarm("done", ex);
           } else if(!nowDone && wasDone){
             ex.status = "received"; ex.returnedAt = null; ex.returnedBy = null; changed = true;
-            if(typeof triggerAlarm === "function") triggerAlarm("new", ex);
+            if(typeof alarmCanFire === "function" && alarmCanFire()) triggerAlarm("new", ex);
+          } else if(!nowDone && !alarmSeen[alarmSeenKey("new", it.id)] && recent(stoppedTs) && typeof alarmCanFire === "function" && alarmCanFire()){
+            /* عطل مفتوح موجود على الجهاز ولسه ما طلعلوش ألارم عند الدور ده — يطلع دلوقتي */
+            triggerAlarm("new", ex);
+          } else if(nowDone && wasDone && !alarmSeen[alarmSeenKey("done", it.id)] && recent(restartedTs) && typeof alarmCanFire === "function" && alarmCanFire()){
+            triggerAlarm("done", ex);
           }
         });
       }
       sheetPulledOnce = true;
-      var counterItems = res[1] && (Array.isArray(res[1].items) ? res[1].items : (Array.isArray(res[1].records) ? res[1].records : null));
+      if(changed){ persistState(); renderBoard(); renderLines(); if(typeof renderOpPage==="function") renderOpPage(); }
+      return hourlyPromise.then(function(hourlyRes){
+      var counterItems = hourlyRes && (Array.isArray(hourlyRes.items) ? hourlyRes.items : (Array.isArray(hourlyRes.records) ? hourlyRes.records : null));
       if(counterItems && typeof HOURLY !== "undefined"){
         counterItems.slice().reverse().forEach(function(it){
           if(it.counterReading === undefined) it.counterReading = it.counter;
@@ -2231,15 +2238,17 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       if(changed){ persistState(); renderBoard(); renderLines(); if(typeof renderOpPage==="function") renderOpPage(); if(typeof renderProduction==="function") renderProduction(); }
       pullRunning = false;
       return changed;
+      });
     }).catch(function(){ pullRunning = false; return false; });
   }
   function initSheetSync(){
     var btn = $("sheetSyncNow");
     if(btn) btn.addEventListener("click", function(){ flushSyncQueue(true).then(pullFromSheet); });
     window.addEventListener("online", function(){ flushSyncQueue(true).then(pullFromSheet); });
-    document.addEventListener("visibilitychange", function(){ if(!document.hidden) pullFromSheet(); });
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden){ pullFromSheet(); if(typeof renotifyUnackedAlarm === "function") renotifyUnackedAlarm(); } });
     window.addEventListener("focus", function(){ pullFromSheet(); });
-    setInterval(function(){ if(syncQueue().length) flushSyncQueue(); pullFromSheet(); }, 15000);
+    window.addEventListener("pageshow", function(){ pullFromSheet(); });
+    setInterval(function(){ if(syncQueue().length) flushSyncQueue(); pullFromSheet(); }, 10000);
     renderSyncStatus();
     flushSyncQueue(true).then(pullFromSheet);
   }
@@ -2356,6 +2365,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(!identityReady()) return false;
     return ALARM_ROLES.indexOf(currentUser.role) !== -1;
   }
+  function alarmCanFire(){ return !!alarmSettings.on && alarmReceives(); }
   function ensureAudio(){
     try{
       if(!audioCtx){
@@ -2483,6 +2493,12 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     alarmCurrent = null;
     stopAlarmRepeat();
   }
+  function renotifyUnackedAlarm(){
+    if(!alarmCurrent || !alarmCanFire()) return;
+    playAlarmSound(alarmCurrent.kind);
+    browserNotify(alarmCurrent.kind, alarmCurrent.fault);
+  }
+  setInterval(renotifyUnackedAlarm, 60000);
   function acknowledgeAlarm(){
     if(alarmCurrent && alarmCurrent.logId){
       alarmLog.forEach(function(a){ if(a.id === alarmCurrent.logId) a.ack = true; });
@@ -2533,7 +2549,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       b.addEventListener("click", function(){
         alarmSettings.on = b.getAttribute("data-alarm-on") === "1"; saveAlarmState();
         document.querySelectorAll("[data-alarm-on]").forEach(function(x){ x.classList.toggle("sel", x === b); });
-        if(!alarmSettings.on) hideAlarmBanner();
+        if(!alarmSettings.on) hideAlarmBanner(); else if(typeof pullFromSheet === "function") pullFromSheet();
         toast(alarmSettings.on ? "الألارم شغال — أي عطل جديد أو «اشتغلنا» هيطلع بانر وصوت" : "الألارم مقفول — التنبيهات هتتسجل في السجل بس من غير بانر ولا صوت");
       });
     });
@@ -3379,8 +3395,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       plannedBySubmit = spS.decidedBy;
     }
     var m = requestedPlanned ? null : machineOf(sel.line, sel.machine);
-    if(!requestedPlanned && m && openFaultFor(sel.line, m.name)){
-      toast("الماكينة دي عليها عطل مفتوح أصلًا — متسجلش مرتين");
+    var dupM = (!requestedPlanned && m) ? openFaultFor(sel.line, m.name) : null;
+    if(dupM){
+      syncFaultRegister(dupM);
+      toast("الماكينة دي عليها عطل مفتوح أصلًا — بعته للإدارة تاني");
       syncWizard();
       return;
     }
@@ -3639,6 +3657,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     applyPagePermissions();
     if(allowedPages().indexOf(currentPage) === -1 && identityReady()) showPage(landingPage());
     if(typeof renderOpPage === "function") renderOpPage();
+    if(ready && typeof pullFromSheet === "function" && Date.now() - (window.__lastIdPull||0) > 8000){ window.__lastIdPull = Date.now(); pullFromSheet(); }
     if(typeof renderRetro === "function") renderRetro();
     if(typeof renderProduction === "function") renderProduction();
     /* فلاتر لوحة الأعطال: المشغل مفيش عنده اختيار خطوط أصلًا — اللوحة على خطه بس.
@@ -4209,9 +4228,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       status = "done";
     }
     var machineName = p.utility && !planned ? p.utility : (planned ? p.utility : p.machineName);
-    if(!p.durationMins && faults.some(function(x){ return x.line === p.line && x.machine === machineName && x.status !== "done"; })){
-      toast(machineName + " عليها عطل مفتوح أصلًا — متسجلش مرتين"); return;
-    }
+    var dupQ = !p.durationMins ? faults.filter(function(x){ return x.line === p.line && x.machine === machineName && x.status !== "done"; })[0] : null;
+    if(dupQ){ syncFaultRegister(dupQ); toast(machineName + " عليها عطل مفتوح أصلًا — بعته للإدارة تاني"); return; }
     var isUnknown = !planned && !p.utility && !p.fault;
     faults.unshift({
       id: nextId++, line: p.line, machine: machineName,
@@ -4353,7 +4371,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   function opRegisterTapFault(line, machine, title){
     var dup = faults.filter(function(x){ return x.line===line && x.machine===machine && x.status!=="done"; })[0];
-    if(dup){ toast(machine + " مسجلة واقفة أصلًا — لما ترجع دوس «اشتغلنا» فوق"); opSelMachine=""; $("opFaultPanel").innerHTML=""; var _g0=$("opMachineGrid"); if(_g0) _g0.style.display="grid"; renderOpPage(); return; }
+    if(dup){ syncFaultRegister(dup); toast(machine + " مسجلة واقفة أصلًا — بعتها للإدارة تاني، ولما ترجع دوس «اشتغلنا» فوق"); opSelMachine=""; $("opFaultPanel").innerHTML=""; var _g0=$("opMachineGrid"); if(_g0) _g0.style.display="grid"; renderOpPage(); return; }
     var who = identityReady() ? identityLabel() : ("مشغل خط " + line);
     var nf = { id: nextId++, line: line, machine: machine, title: title,
       plannedStop:false, unknown: title==="مش عارف العطل لسه", realFault:"", manualMins:null,
@@ -4562,8 +4580,10 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(!(p.machineName || p.utility)){ toast("النموذج ما عرفش الماكينة من الجملة — قول اسم الماكينة وانت بتتكلم"); return; }
     var planned = !!(p.planned && p.utility && p.scheduleFound === true);
     var machineName = resolveOpMachine(line, p);
-    if(!p.durationMins && faults.some(function(x){ return x.line === line && x.machine === machineName && x.status !== "done"; })){
-      toast(machineName + " مسجلة واقفة أصلًا — لما ترجع قول «اشتغلنا» أو دوس زرارها فوق");
+    var dupOp = !p.durationMins ? faults.filter(function(x){ return x.line === line && x.machine === machineName && x.status !== "done"; })[0] : null;
+    if(dupOp){
+      syncFaultRegister(dupOp); /* العطل المفتوح يتبعت للإدارة تاني بدل ما الصوت يقف من غير ألارم */
+      toast(machineName + " مسجلة واقفة أصلًا — بعتها للإدارة تاني، ولما ترجع قول «اشتغلنا» أو دوس زرارها فوق");
       clearOpVoice(); renderOpPage(); return;
     }
     var who = identityReady() ? identityLabel() : ("مشغل خط " + line);
