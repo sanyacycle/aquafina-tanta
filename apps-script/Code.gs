@@ -46,7 +46,7 @@ var LINES = ['Line 4', 'Line 5', 'Line 6', 'Line 8'];
 var ROLES = [
   'مشغل', 'مهندس إنتاج', 'مهندس صيانة', 'مدير إنتاج', 'مدير صيانة',
   'مدير مصنع', 'مدير P&S', 'فني صيانة كهربية', 'فني صيانة ميكانيكية',
-  'مدخل بيانات', 'مراقب سيستم'
+  'مدخل بيانات', 'مراقب سيستم', 'مالك التطبيق'
 ];
 var PLANNED_DECISION_ROLES = ['مهندس إنتاج', 'مدير إنتاج'];
 var STOP_TYPES = ['عطل', 'مخطط'];
@@ -59,7 +59,7 @@ var PRODUCTION_UNITS = { 'Line 4': 'كرتونة', 'Line 5': 'كرتونة', 'Li
 // إشعار إنتاج الساعة: الإنتاج والمهندسون والإدارة المناسبة. فنيو الكهرباء/الميكانيكا مستبعدون عمدًا.
 var PRODUCTION_NOTICE_ROLES = [
   'مشغل', 'مهندس إنتاج', 'مهندس صيانة', 'مدير إنتاج', 'مدير صيانة',
-  'مدير مصنع', 'مدير P&S', 'مدخل بيانات', 'مراقب سيستم'
+  'مدير مصنع', 'مدير P&S', 'مدخل بيانات', 'مراقب سيستم', 'مالك التطبيق'
 ];
 var PRODUCTION_NOTICE_EXCLUDED_ROLES = ['فني صيانة كهربية', 'فني صيانة ميكانيكية'];
 var PRODUCTION_NOTICE_DURATION_MS = 3000;
@@ -125,7 +125,12 @@ function doPost(e) {
       case 'list_hourly_production': result = listHourlyProduction_(payload, actor); break;
       case 'production_notice': result = productionNotice_(payload, actor); break;
       case 'setup_production_sheet': result = withLock_(function () { return setupProductionSheet_(actor); }); break;
+      case 'push_subscribe': result = withLock_(function () { return pushSubscribe_(payload, actor); }); break;
+      case 'push_unsubscribe': result = withLock_(function () { return pushUnsubscribe_(payload, actor); }); break;
       default: throw httpError_('unknown action: ' + action, 400);
+    }
+    if ((action === 'register' || action === 'close') && result && result.ok && !result.duplicate) {
+      result.push = sendFaultPush_(action);
     }
     return json_(result);
   } catch (err) {
@@ -1003,4 +1008,190 @@ function jsonOrJsonp_(obj, callback) {
       .setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
   return json_(obj);
+}
+
+
+/* ===== Web Push (تنبيه والموبايل مقفول) =====
+ * إرسال Push من غير حمولة: التوقيع VAPID ES256 بس، والـService Worker
+ * بيجيب آخر عطل من list ويعرضه. كده ما نحتاجش تشفير aes128gcm
+ * اللي Apps Script ما بيدعموش. المفتاح الخاص في Script Properties
+ * باسم VAPID_PRIVATE_KEY (base64url للـd) وVAPID_PUBLIC_KEY وVAPID_SUBJECT.
+ */
+var PUSH_SHEET_NAME = 'اشتراكات التنبيهات';
+var PUSH_HEADERS = ['endpoint', 'الاسم', 'الدور', 'الخط', 'آخر تحديث', 'userAgent'];
+var PUSH_ROLES = ['مالك التطبيق', 'مهندس إنتاج', 'مهندس صيانة', 'مدير إنتاج',
+  'مدير صيانة', 'مدير مصنع', 'مدير P&S', 'فني صيانة كهربية', 'فني صيانة ميكانيكية'];
+
+function getPushSheet_() {
+  var ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
+  var sheet = ss.getSheetByName(PUSH_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(PUSH_SHEET_NAME);
+    sheet.getRange(1, 1, 1, PUSH_HEADERS.length).setValues([PUSH_HEADERS]);
+  }
+  return sheet;
+}
+
+function pushSubscribe_(payload, actor) {
+  if (PUSH_ROLES.indexOf(actor.role) < 0) throw httpError_('push is for engineers/managers/technicians', 403);
+  var endpoint = cleanText_(payload.endpoint, 2000);
+  if (!/^https:\/\//.test(endpoint)) throw httpError_('endpoint must be https', 400);
+  var sheet = getPushSheet_();
+  var last = sheet.getLastRow();
+  var row = 0;
+  if (last > 1) {
+    var eps = sheet.getRange(2, 1, last - 1, 1).getValues();
+    for (var i = 0; i < eps.length; i++) if (String(eps[i][0]) === endpoint) { row = i + 2; break; }
+  }
+  var values = [endpoint, actor.name, actor.role, actor.line || '', new Date(),
+    cleanText_(payload.userAgent, 300)];
+  if (row) sheet.getRange(row, 1, 1, PUSH_HEADERS.length).setValues([values.map(sanitizeCell_)]);
+  else sheet.appendRow(values.map(sanitizeCell_));
+  return { ok: true, subscribed: true };
+}
+
+function pushUnsubscribe_(payload, actor) {
+  var endpoint = cleanText_(payload.endpoint, 2000);
+  var sheet = getPushSheet_();
+  var last = sheet.getLastRow();
+  if (last > 1) {
+    var eps = sheet.getRange(2, 1, last - 1, 1).getValues();
+    for (var i = eps.length - 1; i >= 0; i--) {
+      if (String(eps[i][0]) === endpoint) sheet.deleteRow(i + 2);
+    }
+  }
+  return { ok: true, unsubscribed: true };
+}
+
+/* يبعت Push فاضي لكل المشتركين؛ ما يعطّلش التسجيل لو فشل. */
+function sendFaultPush_(kind) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var priv = props.getProperty('VAPID_PRIVATE_KEY');
+    var pub = props.getProperty('VAPID_PUBLIC_KEY');
+    if (!priv || !pub) return { sent: 0, skipped: 'vapid-not-configured' };
+    var subject = props.getProperty('VAPID_SUBJECT') || 'mailto:aquafina-tanta@example.com';
+    var sheet = getPushSheet_();
+    var last = sheet.getLastRow();
+    if (last < 2) return { sent: 0 };
+    var rows = sheet.getRange(2, 1, last - 1, PUSH_HEADERS.length).getValues();
+    var sent = 0, dead = [];
+    var jwtCache = {};
+    for (var i = 0; i < rows.length; i++) {
+      var endpoint = String(rows[i][0] || '');
+      if (!endpoint) continue;
+      try {
+        var aud = endpoint.match(/^https:\/\/[^\/]+/)[0];
+        if (!jwtCache[aud]) jwtCache[aud] = vapidJwt_(aud, subject, priv);
+        var res = UrlFetchApp.fetch(endpoint, {
+          method: 'post', muteHttpExceptions: true,
+          headers: {
+            'Authorization': 'vapid t=' + jwtCache[aud] + ', k=' + pub,
+            'TTL': '3600', 'Urgency': 'high', 'Topic': 'aquafina-fault'
+          }
+        });
+        var code = res.getResponseCode();
+        if (code >= 200 && code < 300) sent++;
+        else if (code === 404 || code === 410) dead.push(i + 2);
+      } catch (e) { /* اشتراك واحد بايظ ما يوقفش الباقي */ }
+    }
+    for (var d = dead.length - 1; d >= 0; d--) sheet.deleteRow(dead[d]);
+    return { sent: sent, removed: dead.length, kind: kind || '' };
+  } catch (e) {
+    return { sent: 0, error: String(e && e.message ? e.message : e) };
+  }
+}
+
+function b64url_(bytes) {
+  return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, '');
+}
+function b64urlText_(text) {
+  return b64url_(Utilities.newBlob(text).getBytes());
+}
+function bytesToBigInt_(bytes) {
+  var hex = '';
+  for (var i = 0; i < bytes.length; i++) {
+    var b = bytes[i] & 0xff;
+    hex += (b < 16 ? '0' : '') + b.toString(16);
+  }
+  return BigInt('0x' + (hex || '0'));
+}
+function bigIntToBytes32_(n) {
+  var hex = n.toString(16);
+  while (hex.length < 64) hex = '0' + hex;
+  var out = [];
+  for (var i = 0; i < 64; i += 2) out.push(parseInt(hex.substr(i, 2), 16));
+  return out;
+}
+
+/* ECDSA P-256 توقيع ES256 بـBigInt + RFC6979 (HMAC من Utilities). */
+function vapidJwt_(aud, subject, privB64url) {
+  var header = b64urlText_(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  var payload = b64urlText_(JSON.stringify({
+    aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject
+  }));
+  var input = header + '.' + payload;
+  var sig = ecdsaSignP256_(input, privB64url);
+  return input + '.' + b64url_(sig);
+}
+
+function ecdsaSignP256_(message, privB64url) {
+  var P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+  var A = P - 3n;
+  var N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  var G = [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),
+           BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
+  function mod(a, m) { var r = a % m; return r < 0n ? r + m : r; }
+  function inv(a, m) {
+    var or_ = mod(a, m), r = m, os = 1n, s = 0n;
+    while (r) { var q = or_ / r; var t = r; r = or_ - q * r; or_ = t; t = s; s = os - q * s; os = t; }
+    return mod(os, m);
+  }
+  function add(p, q) {
+    if (!p) return q; if (!q) return p;
+    var x1 = p[0], y1 = p[1], x2 = q[0], y2 = q[1], l;
+    if (x1 === x2) {
+      if (mod(y1 + y2, P) === 0n) return null;
+      l = mod(3n * x1 * x1 + A, P) * inv(2n * y1, P) % P;
+    } else {
+      l = mod(y2 - y1, P) * inv(mod(x2 - x1, P), P) % P;
+    }
+    var x3 = mod(l * l - x1 - x2, P);
+    return [x3, mod(l * (x1 - x3) - y1, P)];
+  }
+  function mul(k, p) {
+    var r = null;
+    while (k) { if (k & 1n) r = add(r, p); p = add(p, p); k >>= 1n; }
+    return r;
+  }
+  var dBytes = Utilities.base64DecodeWebSafe(privB64url);
+  var d = bytesToBigInt_(dBytes);
+  var hash = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, message);
+  var z = bytesToBigInt_(hash);
+  // RFC 6979
+  function hmac(key, data) {
+    return Utilities.computeHmacSha256Signature(data, key);
+  }
+  function toSigned(bytes) { return bytes.map(function (b) { return b > 127 ? b - 256 : b; }); }
+  var bx = toSigned(bigIntToBytes32_(d).concat(bigIntToBytes32_(mod(z, N))));
+  var v = [], k = [], i;
+  for (i = 0; i < 32; i++) { v.push(1); k.push(0); }
+  k = hmac(k, v.concat([0]).concat(bx)); v = hmac(k, v);
+  k = hmac(k, v.concat([1]).concat(bx)); v = hmac(k, v);
+  var r = 0n, s = 0n;
+  while (true) {
+    v = hmac(k, v);
+    var cand = bytesToBigInt_(v);
+    if (cand >= 1n && cand < N) {
+      var R = mul(cand, G);
+      r = mod(R[0], N);
+      if (r) {
+        s = mod(inv(cand, N) * (z + r * d), N);
+        if (s) break;
+      }
+    }
+    k = hmac(k, v.concat([0])); v = hmac(k, v);
+  }
+  if (s > N / 2n) s = N - s;
+  return toSigned(bigIntToBytes32_(r).concat(bigIntToBytes32_(s)));
 }

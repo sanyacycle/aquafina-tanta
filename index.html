@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-18" />
+<meta name="app-version" content="2026-12-26-19" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-18";
+(function(){var V="2026-12-26-19";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1512,7 +1512,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     <div class="help-box"><h3>النهاردة وامبارح</h3>الرئيسية بتعرض النهاردة وامبارح بس، من تسجيلات التطبيق والشيت. لو مفيش تسجيلات الأرقام بتظهر «—» من غير أرقام مخترعة. اليوم بيتحسب من 8 صباحًا لـ8 صباحًا.</div>
     <div class="help-box"><h3>الكفاءة</h3>السرعة الحقيقية = سرعة السكيدول ÷ 0.90. بيتخصم المخطط المكتوب (نظافة/صيانة/تعقيم) والمرافق الفعلية الموثقة بس، مش السماح المكتوب ككتلة. يوم التعقيم مفيش نظافة إضافية. Net Efficiency بعد الخصم، وGross Efficiency على 24 ساعة.</div>
     <div class="help-box"><h3>مخطط</h3>تعليم أي وقفة «مخطط» لمهندس إنتاج ومدير إنتاج بس. صيانة لا، مدير صيانة لا، أي حد تاني لا. المخطط بيتقال من الإنتاج نص اليوم أو آخره، مش من المشغل.</div>
-    <div class="help-box"><h3>إنتاج الساعة والألارم</h3>قراءة العداد تراكمية، والتطبيق بيحسب إنتاج الساعة من الفرق. إشعار الإنتاج 3 ثوانٍ، المشغل على خطه بس، وفنيو الكهرباء والميكانيكا مش بيوصلهم. الألارم للمهندسين والصيانة والمديرين والتطبيق مفتوح؛ التنبيه والموبايل مقفول محتاج Push Notifications.</div>
+    <div class="help-box"><h3>إنتاج الساعة والألارم</h3>قراءة العداد تراكمية، والتطبيق بيحسب إنتاج الساعة من الفرق. إشعار الإنتاج 3 ثوانٍ، المشغل على خطه بس، وفنيو الكهرباء والميكانيكا مش بيوصلهم. الألارم للمهندسين والصيانة والمديرين، وبيوصل Push والموبايل مقفول بعد تفعيل «تنبيهات الموبايل» مرة واحدة من مركز الألارم.</div>
     <div class="help-box"><h3>الشيت</h3>التسجيلات بتروح الشيت التجريبي لوحدها من غير أي رمز، بالاسم والدور والخط من الدخول. الشيت التجريبي منفصل، وشيت حساب جديد لما الإدارة تقول.</div>
     <div class="help-box"><h3>التثبيت</h3>«حمّل التطبيق من هنا»: أندرويد تثبيت من المتصفح، وآيفون من Safari: مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة. ده تثبيت ويب، مش من متجر.</div>
   </section>
@@ -2348,6 +2348,33 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   /* تنبيه متصفح/موبايل والتطبيق مفتوح أو في الخلفية — مش Push والموبايل مقفول */
   var swReg = null;
   if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").then(function(r){ swReg = r; }).catch(function(){}); }
+  /* Web Push: تنبيه يوصل والموبايل مقفول والتطبيق مش مفتوح، زي ماسنجر.
+     الاشتراك بيتبعت للباك إند، وهو يبعت Push عند تسجيل عطل أو «اشتغلنا». */
+  var VAPID_PUBLIC_KEY = "BGnc7SyH6iQsV_ymexaY_YoAUKA-MflWH9rRVya7-jzRIOnBMfMjsq-3bf239msK_v3oly86u1LFW9ZEun1jWYw";
+  function vapidKeyBytes(b64){
+    var pad = "=".repeat((4 - b64.length % 4) % 4);
+    var raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    var out = new Uint8Array(raw.length);
+    for(var i=0;i<raw.length;i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function subscribeWebPush(){
+    if(!("serviceWorker" in navigator) || !("PushManager" in window)) return Promise.resolve(false);
+    if(!alarmReceives()) return Promise.resolve(false);
+    return navigator.serviceWorker.ready.then(function(reg){
+      swReg = reg;
+      return reg.pushManager.getSubscription().then(function(sub){
+        return sub || reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:vapidKeyBytes(VAPID_PUBLIC_KEY) });
+      });
+    }).then(function(sub){
+      if(!sub) return false;
+      return sheetPost({ action:"push_subscribe", endpoint:sub.endpoint, userAgent:navigator.userAgent })
+        .then(function(){ return true; });
+    }).catch(function(){ return false; });
+  }
+  if("Notification" in window && Notification.permission === "granted"){
+    setTimeout(function(){ subscribeWebPush(); }, 1500);
+  }
   function browserNotify(kind, f){
     try{ if(navigator.vibrate) navigator.vibrate(kind === "done" ? [200,100,200] : [400,150,400,150,600]); }catch(e){}
     if(!("Notification" in window) || Notification.permission !== "granted") return false;
@@ -2554,7 +2581,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       Notification.requestPermission().then(function(perm){
         refreshNotifyBtn();
         toast(perm === "granted" ? "تنبيهات الموبايل اتفعّلت ✓" : "التنبيهات ما اتفعّلتش — اسمح بيها من إعدادات المتصفح");
-        if(perm === "granted") browserNotify("new", { line:"8", machine:"أكوافينا طنطا", title:"التنبيهات شغالة ✓" });
+        if(perm === "granted"){ subscribeWebPush(); browserNotify("new", { line:"8", machine:"أكوافينا طنطا", title:"التنبيهات شغالة ✓" }); }
       }).catch(function(){ refreshNotifyBtn(); });
     });
     document.querySelectorAll("[data-alarm-on]").forEach(function(b){
