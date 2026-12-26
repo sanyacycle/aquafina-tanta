@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-19" />
+<meta name="app-version" content="2026-12-26-20" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-19";
+(function(){var V="2026-12-26-20";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -2350,7 +2350,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").then(function(r){ swReg = r; }).catch(function(){}); }
   /* Web Push: تنبيه يوصل والموبايل مقفول والتطبيق مش مفتوح، زي ماسنجر.
      الاشتراك بيتبعت للباك إند، وهو يبعت Push عند تسجيل عطل أو «اشتغلنا». */
-  var VAPID_PUBLIC_KEY = "BGnc7SyH6iQsV_ymexaY_YoAUKA-MflWH9rRVya7-jzRIOnBMfMjsq-3bf239msK_v3oly86u1LFW9ZEun1jWYw";
+  var VAPID_PUBLIC_KEY = "BKZ3MYDFchHYybrxW7aa44zso2o9xuOuqt8Hw-0gidlFCUbE0eobQLUGWZOD-HAYL8ctVecPk0dYyxirIzY5dbM";
   function vapidKeyBytes(b64){
     var pad = "=".repeat((4 - b64.length % 4) % 4);
     var raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
