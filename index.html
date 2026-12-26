@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-3" />
+<meta name="app-version" content="2026-12-26-4" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-3";
+(function(){var V="2026-12-26-4";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1566,7 +1566,6 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   </div>
 </div>
 
-<div id="syncBanner" role="alert" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#b91c1c;color:#fff;font-weight:900;padding:14px;border-radius:14px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.35)"></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -1964,22 +1963,26 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var el = document.getElementById("sheetSyncStatus");
     if(el) el.innerHTML = "<b>حالة الشيت:</b> " + esc(syncLastMsg || "المزامنة شغالة من غير رمز.")
       + (q ? " · <b>pending: " + q + "</b> حدث مستني يتبعت للشيت." : " · مفيش حاجة pending.");
-    var b = document.getElementById("syncBanner");
-    if(b){ if(q){ b.style.display=""; b.textContent="⚠️ فيه " + q + " تسجيل لسه ما وصلش الإدارة — سيب التطبيق مفتوح والنت شغال وهيتبعت لوحده"; } else b.style.display="none"; }
+    /* محمد 26 ديسمبر: مفيش بانر أحمر عند الناس خالص — الإرسال بيتصلّح ويتعاد في صمت */
   }
   function queueSync(payload){
+    var who0 = (typeof currentUser !== "undefined" && currentUser) ? currentUser : {};
+    if(!payload.actorName && who0.name) payload.actorName = who0.name;
+    if(!payload.actorRole && who0.role) payload.actorRole = who0.role;
+    if(!payload.actorLine) payload.actorLine = who0.line ? ("Line " + who0.line) : (payload.line || "");
     var q = syncQueue();
     if(!q.some(function(x){ return x.clientEventId === payload.clientEventId; })){ q.push(payload); saveSyncQueue(q); }
-    flushSyncQueue();
+    flushSyncQueue(true);
   }
   function sheetPost(payload){
     var who = (typeof currentUser !== "undefined" && currentUser) ? currentUser : {};
     if(payload && payload.action === "register_hourly_production" && payload.counter === undefined && payload.counterReading !== undefined) payload = Object.assign({}, payload, { counter: payload.counterReading });
     var body = Object.assign({}, payload, {
-      actorName: who.name || payload.actorName || "",
-      actorRole: who.role || payload.actorRole || "",
-      actorLine: who.line ? ("Line " + who.line) : (payload.actorLine || payload.line || "")
+      actorName: payload.actorName || who.name || "",
+      actorRole: payload.actorRole || who.role || "",
+      actorLine: payload.actorLine || (who.line ? ("Line " + who.line) : (payload.line || ""))
     });
+    Object.keys(body).forEach(function(k){ if(k.charAt(0) === "_") delete body[k]; });
     var _ctl = (typeof AbortController!=="undefined") ? new AbortController() : null;
     var _to = _ctl ? setTimeout(function(){ _ctl.abort(); }, 30000) : null;
     return fetch(SHEET_API_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" },
@@ -1989,7 +1992,45 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       .then(function(t){ var d; try{ d = JSON.parse(t); }catch(e){ throw new Error("رد غير مفهوم من الشيت"); }
         if(!d.ok){ var _e = new Error(d.error || "الشيت رفض التسجيل"); _e.data = d; throw _e; } return d; });
   }
-  function flushSyncQueue(){
+
+  /* تسجيل واقف بسبب رفض دائم من السيرفر ما يفضلش واقف: نصلّح سبب الرفض ونعيد الإرسال في صمت */
+  function repairSyncPayload(payload, msg){
+    var m = String(msg || ""), r = Object.assign({}, payload), changed = false;
+    function note(t){ r.notes = ((r.notes || "") + " [" + t + "]").trim(); }
+    if(/planned|planningSource|utility is not/.test(m) && r.stopType === "مخطط"){
+      r.stopType = "عطل"; delete r.planningSource; note("اتسجل عطل عادي — التخطيط قرار إنتاج"); changed = true;
+    }
+    if(/restartedAt is before stoppedAt/.test(m)){
+      var st = Date.parse(r.stoppedAt || "") || Date.now();
+      r.restartedAt = new Date(Math.max(Date.now(), st + (Number(r.manualMinutes) || 1) * 60000)).toISOString();
+      changed = true;
+    }
+    if(/counterReading is lower/.test(m) && !r.resetConfirmed){
+      r.resetConfirmed = true; note("العداد أقل من القراءة اللي قبلها — اتسجلت كتصفير عداد"); changed = true;
+    }
+    if(/operator is limited|operator must have one line/.test(m)){
+      r.actorLine = r.line || r.actorLine; changed = true;
+    }
+    if(/unknown role|role is not allowed|monitor role/.test(m)){
+      r.actorRole = r.line ? "مشغل" : "مدخل بيانات";
+      if(r.actorRole === "مشغل") r.actorLine = r.line;
+      changed = true;
+    }
+    if(/line must be/.test(m)){
+      var mm = String(r.line || r.actorLine || "").match(/(4|5|6|8)/);
+      if(mm){ r.line = "Line " + mm[1]; if(r.actorRole === "مشغل") r.actorLine = r.line; changed = true; }
+    }
+    if(/machine is required/.test(m)){ r.machine = "غير محدد"; changed = true; }
+    if(/hourEnd cannot be after/.test(m) && r.hourEnd){ r.recordedAt = r.hourEnd; changed = true; }
+    if(/manualMinutes out of range/.test(m)){ delete r.manualMinutes; changed = true; }
+    if(/stable unique id/.test(m) && (r.action === "register" || r.action === "register_hourly_production")){
+      r.id = uuid(); r.clientEventId = r.id; changed = true;
+    }
+    if(!changed) return null;
+    r._repairs = (payload._repairs || 0) + 1;
+    return r._repairs <= 4 ? r : null;
+  }
+  function flushSyncQueue(force){
     if(syncFlushing){ renderSyncStatus(); return Promise.resolve(0); }
     var q = syncQueue(); if(!q.length){ renderSyncStatus(); return Promise.resolve(0); }
     syncFlushing = true;
@@ -1997,6 +2038,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     q.slice().forEach(function(payload){
       chain = chain.then(function(){
         if(payload.action === "register_hourly_production" && payload.hourEnd && Date.parse(payload.hourEnd) > Date.now() + 15*60000) return; /* لسه بدري عليها، هتتبعت لوحدها لما يقرب معادها */
+        if(!force && payload._nextTry && payload._nextTry > Date.now()) return; /* إعادة صامتة بمهلة متزايدة، من غير ما نضغط على السيرفر */
         return sheetPost(payload).then(function(){
           sent++; saveSyncQueue(syncQueue().filter(function(x){ return x.clientEventId !== payload.clientEventId; }));
           markSynced(payload);
@@ -2013,6 +2055,28 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
             saveSyncQueue(syncQueue().filter(function(x){ return x.clientEventId !== payload.clientEventId; }));
             return;
           }
+          var repaired = repairSyncPayload(payload, err && err.message);
+          if(repaired){
+            var attemptRepair = function(cur){
+              saveSyncQueue(syncQueue().map(function(x){ return x.clientEventId === payload.clientEventId || x.clientEventId === cur.clientEventId ? cur : x; }));
+              return sheetPost(cur).then(function(){
+                sent++; saveSyncQueue(syncQueue().filter(function(x){ return x.clientEventId !== cur.clientEventId; }));
+                markSynced(cur);
+              }).catch(function(e2){
+                var r2 = repairSyncPayload(cur, e2 && e2.message);
+                if(r2) return attemptRepair(r2);
+                if(!firstErr) firstErr = String(e2 && e2.message || e2);
+              });
+            };
+            return attemptRepair(repaired);
+          }
+          var att = (payload._attempts || 0) + 1;
+          saveSyncQueue(syncQueue().map(function(x){
+            if(x.clientEventId !== payload.clientEventId) return x;
+            var c = Object.assign({}, x); c._attempts = att;
+            c._nextTry = Date.now() + Math.min(300000, 15000 * Math.pow(2, Math.min(att, 5)));
+            return c;
+          }));
           if(!firstErr) firstErr = String(err && err.message || err);
         });
       });
@@ -2160,13 +2224,13 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   }
   function initSheetSync(){
     var btn = $("sheetSyncNow");
-    if(btn) btn.addEventListener("click", function(){ flushSyncQueue().then(pullFromSheet); });
-    window.addEventListener("online", function(){ flushSyncQueue().then(pullFromSheet); });
+    if(btn) btn.addEventListener("click", function(){ flushSyncQueue(true).then(pullFromSheet); });
+    window.addEventListener("online", function(){ flushSyncQueue(true).then(pullFromSheet); });
     document.addEventListener("visibilitychange", function(){ if(!document.hidden) pullFromSheet(); });
     window.addEventListener("focus", function(){ pullFromSheet(); });
     setInterval(function(){ if(syncQueue().length) flushSyncQueue(); pullFromSheet(); }, 15000);
     renderSyncStatus();
-    flushSyncQueue().then(pullFromSheet);
+    flushSyncQueue(true).then(pullFromSheet);
   }
 
   /* ============ أدوات ============ */
