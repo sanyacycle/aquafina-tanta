@@ -85,6 +85,18 @@
           "type": "image/svg+xml"
         }
       ]
+    },
+    {
+      "name": "كفاءة الوردية",
+      "short_name": "كفاءة الوردية",
+      "url": "./?go=shifteff",
+      "icons": [
+        {
+          "src": "icon-192.svg",
+          "sizes": "192x192",
+          "type": "image/svg+xml"
+        }
+      ]
     }
   ]
 }

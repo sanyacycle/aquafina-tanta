@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-9" />
+<meta name="app-version" content="2026-12-26-10" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-9";
+(function(){var V="2026-12-26-10";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -902,6 +902,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     <button type="button" data-nav="home">الرئيسية</button>
     <button type="button" data-nav="voice">تسجيل عطل</button>
     <button type="button" data-nav="retro" aria-label="تسجيل عطل بعد ما يخلص"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>عطل بعد ما يخلص</button>
+    <button type="button" data-nav="shifteff" aria-label="إنتاج وكفاءة الوردية"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4-4"/><path d="M2 18h20"/></svg>كفاءة الوردية</button>
     <button type="button" data-nav="production">إنتاج الساعة</button>
     <button type="button" data-nav="shift1">الوردية الأولى</button>
     <button type="button" data-nav="shift2">الوردية الثانية</button>
@@ -1010,7 +1011,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   </section>
 
   <!-- ملخص كل وردية لمهندسين الإنتاج بس: إنتاج وكفاءة كل خط، بيتحدث مع القراءات -->
-  <section data-page="home" aria-labelledby="h-prodengshift" id="prodEngShiftSec" style="display:none">
+  <section data-page="shifteff" aria-labelledby="h-prodengshift" id="prodEngShiftSec" style="display:none">
     <div class="sec-head">
       <h2 id="h-prodengshift">إنتاج وكفاءة كل وردية — لمهندسين الإنتاج</h2>
       <span class="hint">كل وردية: إنتاج كل خط وكفاءته على السرعة الحقيقية لحد آخر قراءة اتسجلت، وبيوصلك تنبيه جوه التطبيق عند نهاية كل وردية</span>
@@ -1774,7 +1775,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   /* كل واحد يفتح على صفحته بس: المشغل صفحته وخطه واسمه، وكل دور يشوف صفحاته المسموحة بس */
   var ROLE_PAGES = {
     "مشغل": ["voice","retro","production","shift1","shift2","shift3","daily"],
-    "مهندس إنتاج": ["home","retro","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
+    "مهندس إنتاج": ["home","retro","shifteff","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
     "مهندس صيانة": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
     "مدير إنتاج": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
     "مدير صيانة": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
@@ -2604,6 +2605,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     });
     if(p === "adminchat" && typeof renderAdminChat === "function") renderAdminChat();
     if(p === "retro" && typeof renderRetro === "function") renderRetro();
+    if(p === "shifteff" && typeof renderProdEngShiftSummary === "function") renderProdEngShiftSummary();
     if(typeof renderShiftStrips === "function") renderShiftStrips();
     if(!keepScroll) window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -5485,7 +5487,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
 
   /* ============ ملخص كل وردية لمهندسين الإنتاج بس ============
      محمد 26 ديسمبر: ابعت جوه التطبيق لمهندسين الإنتاج كل وردية إنتاج
-     وكفاءة لكل خط. القسم ده على الرئيسية لمهندس الإنتاج بس، وبيتحدث
+     وكفاءة لكل خط. القسم ده في أيقونة «كفاءة الوردية» لوحده لمهندس الإنتاج بس، وبيتحدث
      مع كل قراءة، وعند نهاية كل وردية (15:00 / 22:00 / 08:00 + سماح
      تسجيل قراءة آخر ساعة) بيظهر تنبيه جوه التطبيق مرة واحدة لكل وردية
      على الجهاز، وتنبيه موبايل لو مفعّل. الموبايل مقفول خالص محتاج Push
@@ -5507,7 +5509,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var sec = $("prodEngShiftSec"), box = $("prodEngShiftBox");
     if(!sec || !box) return;
     if(!isProdEngineer()){ sec.style.display = "none"; box.innerHTML = ""; return; }
-    sec.style.display = (typeof currentPage !== "undefined" && currentPage !== "home") ? "none" : "";
+    sec.style.display = (typeof currentPage !== "undefined" && currentPage !== "shifteff") ? "none" : "";
     var now = Date.now();
     box.innerHTML = [0,1,2].map(function(i){
       var w = shiftWindowFor("today", i);
@@ -5827,7 +5829,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   /* البداية على صفحة «حسابي» — أول حاجة تتعمل هي بطاقة الدخول، وبعد ما تكتمل بنتنقل لصفحة تسجيل العطل */
   var __go = null;
   try{ __go = new URLSearchParams(location.search).get("go"); }catch(e){}
-  showPage(identityReady() && ["voice","retro","board","production"].indexOf(__go) !== -1 ? __go : (identityReady() ? landingPage() : "account"));
+  showPage(identityReady() && ["voice","retro","board","production","shifteff"].indexOf(__go) !== -1 ? __go : (identityReady() ? landingPage() : "account"));
   if(identityReady()) syncIdentity();
   initSheetSync();
 })();
