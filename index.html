@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-17" />
+<meta name="app-version" content="2026-12-26-18" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-17";
+(function(){var V="2026-12-26-18";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -4510,32 +4510,68 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(!keep){ try{ panel.scrollIntoView({behavior:"auto", block:"start"}); }catch(e){ panel.scrollIntoView(); } }
   }
 
+
+  /* الوقت الفعلي لبداية العطل — «7:30» أو «7 ونص» أو «7:30 مساءً»؛ آخر مرة عدّت من الساعة دي */
+  function parseActualClock(raw){
+    var text = String(raw || "").trim(); if(!text) return null;
+    var digits = text.replace(/[٠-٩]/g, function(d){ return "٠١٢٣٤٥٦٧٨٩".indexOf(d); })
+                     .replace(/[۰-۹]/g, function(d){ return "۰۱۲۳۴۵۶۷۸۹".indexOf(d); });
+    var m = digits.match(/(\d{1,2})\s*(?:[:.]\s*(\d{1,2}))?\s*(ونص|وربع|وتلت|إلا ربع|الا ربع)?\s*(مساءً|مساء|ليلا|ليلاً|المغرب|صباحا|صباحًا|الصبح)?/);
+    if(!m) return null;
+    var h = +m[1], min = m[2] ? +m[2] : 0;
+    if(m[3] === "ونص") min = 30; else if(m[3] === "وربع") min = 15; else if(m[3] === "وتلت") min = 20;
+    else if(m[3] && m[3].indexOf("ربع") !== -1){ h -= 1; min = 45; }
+    if(h < 0 || h > 23 || min > 59) return null;
+    var mer = m[4] || "";
+    if((mer === "مساءً" || mer === "مساء" || mer === "ليلا" || mer === "ليلاً" || mer === "المغرب") && h < 12) h += 12;
+    if((mer === "صباحا" || mer === "صباحًا" || mer === "الصبح") && h === 12) h = 0;
+    return { h:h, m:min, meridiem: !!mer };
+  }
+  function actualClockCandidates(clock){
+    if(!clock) return [];
+    var now = Math.floor(Date.now()/60000)*60000, out = [];
+    var hours = [clock.h];
+    if(!clock.meridiem && clock.h < 12) hours.push(clock.h + 12);
+    [0,-1].forEach(function(dd){ hours.forEach(function(hh){
+      var d = new Date(now); d.setDate(d.getDate() + dd); d.setHours(hh % 24, clock.m, 0, 0);
+      if(d.getTime() <= now + 120000) out.push(d.getTime());
+    }); });
+    return out.sort(function(a,b){ return b - a; });
+  }
+  function parseActualStart(raw){
+    var clock = parseActualClock(raw); if(!clock) return 0;
+    var c = actualClockCandidates(clock);
+    return c.length ? c[0] : 0;
+  }
+
   function opConfirmTapFault(line, machine, title){
     var panel = $("opFaultPanel"); if(!panel) return;
     panel.innerHTML = '<div style="margin:16px 0;padding:16px;border:3px solid var(--blue);border-radius:16px;background:var(--surface,#fff)">'
       + '<div style="font-size:22px;font-weight:900;margin-bottom:12px">' + esc(machine) + ' — ' + esc(title) + '</div>'
       + '<label style="display:block;font-weight:900;font-size:16px">اكتب اللي حصل (اختياري — لو مش هتكتب، سيبها فاضية والعطل هيتسجل بس)</label>'
       + '<textarea id="opFaultNote" rows="3" placeholder="مثال: بنغيّر بلية وبننضف الماكينة" style="width:100%;margin-top:8px;border:2px solid var(--blue);border-radius:14px;padding:14px;font:inherit;font-size:17px;font-weight:700;line-height:1.8;background:var(--surface);color:inherit"></textarea>'
-      + '<label style="display:block;font-weight:900;font-size:16px;margin-top:14px">الوقت المتوقع للتشغيل (اختياري)</label>'
-      + '<input id="opFaultExpected" type="text" placeholder="مثال: 30 دقيقة — أو الساعة 5:30" style="width:100%;margin-top:8px;border:2px solid var(--blue);border-radius:14px;padding:14px;font:inherit;font-size:17px;font-weight:700;background:var(--surface);color:inherit" />'
+      + '<label style="display:block;font-weight:900;font-size:16px;margin-top:14px">بداية العطل كانت الساعة كام؟ (الوقت الفعلي — اختياري)</label>'
+      + '<input id="opFaultActualStart" type="text" placeholder="مثال: 7:30 — سيبها فاضية لو العطل بدأ دلوقتي" style="width:100%;margin-top:8px;border:2px solid var(--blue);border-radius:14px;padding:14px;font:inherit;font-size:17px;font-weight:700;background:var(--surface);color:inherit" />'
       + '<button type="button" id="opFaultSave" style="width:100%;margin-top:16px;padding:18px;font:inherit;font-size:20px;font-weight:900;border:0;border-radius:14px;background:var(--ok,#16a34a);color:#fff">سجّل العطل</button>'
       + '<button type="button" id="opFaultBack" style="margin-top:12px;padding:14px 22px;border-radius:12px;font:inherit;font-size:17px;font-weight:900">رجوع للعطل</button></div>';
     try{ panel.scrollIntoView({behavior:"auto", block:"start"}); }catch(e){}
     $("opFaultBack").addEventListener("click", function(){ opPickMachine(line, machine, true); });
     $("opFaultSave").addEventListener("click", function(){
       var note = ($("opFaultNote").value || "").trim();
-      var expected = ($("opFaultExpected").value || "").trim();
-      opRegisterTapFault(line, machine, title, note, expected);
+      var actualStart = ($("opFaultActualStart").value || "").trim();
+      var startedAt = actualStart ? parseActualStart(actualStart) : 0;
+      if(actualStart && !startedAt){ toast("اكتب بداية العطل صح زي «7:30» أو سيبها فاضية لو بدأ دلوقتي"); return; }
+      opRegisterTapFault(line, machine, title, note, actualStart, startedAt);
     });
   }
-  function opRegisterTapFault(line, machine, title, note, expected){
+  function opRegisterTapFault(line, machine, title, note, actualStart, startedAtMs){
     var dup = faults.filter(function(x){ return x.line===line && x.machine===machine && x.status!=="done"; })[0];
     if(dup){ syncFaultRegister(dup); toast(machine + " مسجلة واقفة أصلًا — بعتها للإدارة تاني، ولما ترجع دوس «اشتغلنا» فوق"); opSelMachine=""; $("opFaultPanel").innerHTML=""; var _g0=$("opMachineGrid"); if(_g0) _g0.style.display="grid"; renderOpPage(); return; }
     var who = identityReady() ? identityLabel() : ("مشغل خط " + line);
     var nf = { id: nextId++, line: line, machine: machine, title: title,
       plannedStop:false, unknown: title==="مش عارف العطل لسه", realFault:"", manualMins:null,
-      needs:"", fixedBy:"", voiceTranscript: note || "", expectedRestart: expected || "", desc:"اتسجل بدوسة على الماكينة من صفحة المشغل." + (note ? " اللي حصل: " + note : "") + (expected ? " الوقت المتوقع للتشغيل: " + expected : ""),
-      startedBy: who, startedAt: Date.now(), returnedBy:null, returnedAt:null,
+      needs:"", fixedBy:"", voiceTranscript: note || "", expectedRestart: "", actualStart: actualStart || "", desc:"اتسجل بدوسة على الماكينة من صفحة المشغل." + (note ? " اللي حصل: " + note : "") + (actualStart ? " بداية العطل الفعلية: الساعة " + actualStart : ""),
+      startedBy: who, startedAt: startedAtMs || Date.now(), returnedBy:null, returnedAt:null,
       stopped:true, status:"new", rootCause:"", rootCauseBy:"", parts:[] };
     faults.unshift(nf); syncFaultRegister(nf);
     triggerAlarm("new", nf);
@@ -4559,7 +4595,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(openFaults.length){
       area.innerHTML = openFaults.map(function(f){
         return '<div class="op-open"><div class="oo-title">واقفين على: ' + esc(f.machine) + ' — ' + esc(f.title) + '</div>'
-        + '<div class="oo-meta">واقف من <span data-live-elapsed="' + f.startedAt + '">' + fmtDur(Date.now() - f.startedAt) + '</span>' +(f.needs ? ' · محتاج ' + esc(f.needs) : '') + (f.expectedRestart ? ' · المتوقع يشتغل: ' + esc(f.expectedRestart) : '') + '</div>'
+        + '<div class="oo-meta">واقف من <span data-live-elapsed="' + f.startedAt + '">' + fmtDur(Date.now() - f.startedAt) + '</span>' +(f.needs ? ' · محتاج ' + esc(f.needs) : '') + ' · بدأ الساعة ' + fmtTime(f.startedAt) + '</div>'
         + (f.comingTech ? '<div class="op-coming">' + RUN_SVG + '<span>' + esc(f.comingTech) + ' جاي لك دلوقتي</span></div>' : '')
         + '<button type="button" class="op-run-btn" data-op-run="' + f.id + '">اشتغلنا</button></div>';
       }).join("");
@@ -4834,7 +4870,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
      ماكينة ← عطل ← توقيت مكتوب بالإيد أو بالصوت من غير اختيارات وقت ← يتسجل مقفول من الأول،
      بدايته متراجعة بالمدة ونهايته دلوقتي، من غير «اشتغلنا»،
      وبيتوزع على الساعات اللي عدّى عليها (faultMinsInWindow). */
-  var retroState = { line:"", machine:"", fault:"", mins:0, timingText:"", startAt:0, endAt:0, voiceText:"", recog:null, listening:false };
+  var retroState = { line:"", machine:"", fault:"", mins:0, timingText:"", durationText:"", startText:"", invalid:"", startAt:0, endAt:0, voiceText:"", recog:null, listening:false };
   function canRetro(){ return currentUser.role === "مشغل" || currentUser.role === "مهندس إنتاج"; }
   function retroLine(){ return operatorLockedLine() || retroState.line || ""; }
   function retroBtnStyle(sel){ return 'padding:18px 10px;font:inherit;font-size:17px;font-weight:900;border-radius:14px;border:2px solid ' + (sel ? 'var(--blue)' : 'var(--line,#cbd5e1)') + ';background:' + (sel ? '#dbeafe' : 'var(--surface,#fff)') + ';color:inherit;min-height:60px'; }
@@ -4882,18 +4918,50 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     if(!endAt){ endAt = now; startAt = endAt - mins*60000; }
     return { mins: mins, startAt: startAt, endAt: endAt };
   }
+  /* الوقت الفعلي + بداية العطل: اكتب الاتنين، أو واحد منهم بس
+     الاتنين: النهاية = البداية + الوقت الفعلي. الوقت بس: النهاية دلوقتي.
+     البداية بس: الوقت الفعلي = من البداية لحد دلوقتي. */
+  function retroCompute(){
+    var now = Math.floor(Date.now()/60000)*60000;
+    var dur = retroState.durationText.trim() ? retroParseTiming(retroState.durationText) : null;
+    var clock = retroState.startText.trim() ? parseActualClock(retroState.startText) : null;
+    retroState.mins = 0; retroState.startAt = 0; retroState.endAt = 0; retroState.invalid = "";
+    if(retroState.durationText.trim() && !dur){ retroState.invalid = "اكتب الوقت الفعلي صح زي «50» أو «80 دقيقة»"; return null; }
+    if(retroState.startText.trim() && !clock){ retroState.invalid = "اكتب بداية العطل صح زي «7:10»"; return null; }
+    if(dur && clock){
+      var cands = actualClockCandidates(clock).filter(function(t){ return t >= now - 16*3600000 && t + dur.mins*60000 <= now + 120000; });
+      if(!cands.length){ retroState.invalid = "بداية العطل + الوقت الفعلي لسه ما خلصوش — راجع البداية أو الوقت الفعلي"; return null; }
+      retroState.mins = dur.mins; retroState.startAt = cands[0]; retroState.endAt = cands[0] + dur.mins*60000;
+    } else if(dur){
+      retroState.mins = dur.mins; retroState.endAt = now; retroState.startAt = now - dur.mins*60000;
+    } else if(clock){
+      var c2 = actualClockCandidates(clock);
+      if(!c2.length){ retroState.invalid = "اكتب بداية العطل صح زي «7:10»"; return null; }
+      var mins = Math.round((now - c2[0])/60000);
+      if(mins < 1 || mins > 1440){ retroState.invalid = "بداية العطل دي بعيدة أوي — راجعها"; return null; }
+      retroState.mins = mins; retroState.startAt = c2[0]; retroState.endAt = now;
+    }
+    return retroState.mins ? { mins: retroState.mins, startAt: retroState.startAt, endAt: retroState.endAt } : null;
+  }
   function retroApplyTiming(text){
-    var r = retroParseTiming(text);
-    retroState.mins = r ? r.mins : 0;
-    retroState.startAt = r ? r.startAt : 0;
-    retroState.endAt = r ? r.endAt : 0;
-    return r;
+    var pv = parseVoiceText(text);
+    if(pv.startH !== null && pv.endH !== null && pv.durationMins){
+      retroState.startText = pv.startH + ":" + (pv.startM < 10 ? "0" : "") + pv.startM;
+      retroState.durationText = pv.durationMins + " دقيقة";
+    } else if(/بدأ|بدايه|بداية|من الساعه|من الساعة/.test(text) && parseActualClock(text)){
+      var c = parseActualClock(text);
+      retroState.startText = c.h + ":" + (c.m < 10 ? "0" : "") + c.m;
+    } else {
+      retroState.durationText = text;
+    }
+    retroState.timingText = text;
+    return retroCompute();
   }
   function retroPreviewHtml(line){
-    if(!retroState.mins) return retroState.timingText.trim()
-      ? '<div style="margin-top:12px;font-weight:900;text-align:center">مش فاهم التوقيت — اكتب زي «35» أو «ساعة ونص» أو «من 1:10 لحد 1:45»</div>' : '';
+    if(retroState.invalid) return '<div style="margin-top:12px;font-weight:900;text-align:center">' + esc(retroState.invalid) + '</div>';
+    if(!retroState.mins) return '';
     return '<div style="margin-top:14px;border:3px solid var(--ok);border-radius:16px;padding:16px;background:var(--ok-bg);font-weight:900;font-size:17px;line-height:1.9">'
-      + 'خط ' + line + ' · ' + esc(retroState.machine) + ' — ' + esc(retroState.fault) + '<br>المدة: ' + retroState.mins + ' دقيقة<br>' + retroSplitText(retroState.mins)
+      + 'خط ' + line + ' · ' + esc(retroState.machine) + ' — ' + esc(retroState.fault) + '<br>الوقت الفعلي: ' + retroState.mins + ' دقيقة<br>بداية العطل: ' + fmtTime(retroState.startAt) + '<br>' + retroSplitText(retroState.mins)
       + '</div>'
       + '<button type="button" id="retroSave" class="op-submit">صح — سجّل العطل المقفول</button>';
   }
@@ -4927,36 +4995,45 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         + '</div>';
     }
     if(line && retroState.machine && retroState.fault){
-      html += '<h3 style="margin:20px 0 8px;font-size:20px;font-weight:900">' + (operatorLockedLine() ? '3' : '4') + ') التوقيت — اكتبه بإيدك أو قوله بالكلام</h3>'
-        + '<input type="text" id="retroTimingInput" autocomplete="off" placeholder="اكتب 35 أو ساعة ونص أو من 1:10 لحد 1:45" value="' + esc(retroState.timingText) + '" style="width:100%;box-sizing:border-box;padding:18px;font:inherit;font-size:20px;font-weight:900;border-radius:14px;border:2px solid var(--blue);background:var(--surface,#fff);color:inherit;text-align:center">'
-        + '<button type="button" id="retroMic" style="width:100%;margin-top:12px;padding:18px;font:inherit;font-size:19px;font-weight:900;border:0;border-radius:14px;background:' + (retroState.listening ? '#dc2626' : 'var(--blue)') + ';color:#fff">' + (retroState.listening ? 'بيسمع… قول التوقيت' : 'قول التوقيت بالصوت — زي «35 دقيقة» أو «من 1:10 لحد 1:45»') + '</button>'
+      html += '<h3 style="margin:20px 0 8px;font-size:20px;font-weight:900">' + (operatorLockedLine() ? '3' : '4') + ') الوقت الفعلي وبداية العطل — اكتبهم بإيدك أو قولهم بالكلام</h3>'
+        + '<label style="display:block;font-weight:900;font-size:17px;margin-top:10px">الوقت الفعلي للعطل (دقيقة)</label>'
+        + '<input type="text" id="retroDurationInput" autocomplete="off" placeholder="مثال: 50 أو 80 أو 20 دقيقة" value="' + esc(retroState.durationText) + '" style="width:100%;box-sizing:border-box;margin-top:8px;padding:18px;font:inherit;font-size:20px;font-weight:900;border-radius:14px;border:2px solid var(--blue);background:var(--surface,#fff);color:inherit;text-align:center">'
+        + '<label style="display:block;font-weight:900;font-size:17px;margin-top:14px">بداية العطل كانت الساعة كام؟</label>'
+        + '<input type="text" id="retroStartInput" autocomplete="off" placeholder="مثال: 7:10" value="' + esc(retroState.startText) + '" style="width:100%;box-sizing:border-box;margin-top:8px;padding:18px;font:inherit;font-size:20px;font-weight:900;border-radius:14px;border:2px solid var(--blue);background:var(--surface,#fff);color:inherit;text-align:center">'
+        + '<div style="margin-top:8px;font-weight:800;text-align:center">اكتب الاتنين، أو واحد منهم بس والباقي يتحسب</div>'
+        + '<button type="button" id="retroMic" style="width:100%;margin-top:12px;padding:18px;font:inherit;font-size:19px;font-weight:900;border:0;border-radius:14px;background:' + (retroState.listening ? '#dc2626' : 'var(--blue)') + ';color:#fff">' + (retroState.listening ? 'بيسمع… قول الوقت الفعلي وبداية العطل' : 'قول بالصوت — زي «50 دقيقة» أو «من 1:10 لحد 1:45»') + '</button>'
         + '<div id="retroVoiceText" style="margin-top:10px;font-weight:800;text-align:center">' + esc(retroState.voiceText || "") + '</div>'
         + '<div id="retroPreview">' + retroPreviewHtml(line) + '</div>';
     }
     body.innerHTML = html;
     body.querySelectorAll("[data-retro-line]").forEach(function(b){ b.addEventListener("click", function(){
-      if(retroState.line !== b.getAttribute("data-retro-line")){ retroState.machine=""; retroState.fault=""; retroState.mins=0; retroState.timingText=""; retroState.startAt=0; retroState.endAt=0; retroState.voiceText=""; }
+      if(retroState.line !== b.getAttribute("data-retro-line")){ retroState.machine=""; retroState.fault=""; retroState.mins=0; retroState.timingText=""; retroState.durationText=""; retroState.startText=""; retroState.invalid=""; retroState.startAt=0; retroState.endAt=0; retroState.voiceText=""; }
       retroState.line = b.getAttribute("data-retro-line"); renderRetro(); }); });
     body.querySelectorAll("[data-retro-machine]").forEach(function(b){ b.addEventListener("click", function(){
-      if(retroState.machine !== b.getAttribute("data-retro-machine")){ retroState.fault=""; retroState.mins=0; retroState.timingText=""; retroState.startAt=0; retroState.endAt=0; retroState.voiceText=""; }
+      if(retroState.machine !== b.getAttribute("data-retro-machine")){ retroState.fault=""; retroState.mins=0; retroState.timingText=""; retroState.durationText=""; retroState.startText=""; retroState.invalid=""; retroState.startAt=0; retroState.endAt=0; retroState.voiceText=""; }
       retroState.machine = b.getAttribute("data-retro-machine"); renderRetro();
       var el = body.querySelector("[data-retro-fault]"); if(el) el.scrollIntoView({block:"center"}); }); });
     body.querySelectorAll("[data-retro-fault]").forEach(function(b){ b.addEventListener("click", function(){
       retroState.fault = b.getAttribute("data-retro-fault"); renderRetro();
-      var el = $("retroTimingInput"); if(el) el.scrollIntoView({block:"center"}); }); });
-    var tIn = $("retroTimingInput"), mic = $("retroMic");
+      var el = $("retroDurationInput"); if(el) el.scrollIntoView({block:"center"}); }); });
+    var dIn = $("retroDurationInput"), sIn = $("retroStartInput"), mic = $("retroMic");
     function wireSave(){ var sv = $("retroSave"); if(sv) sv.addEventListener("click", retroSave); }
-    if(tIn) tIn.addEventListener("input", function(){
-      retroState.timingText = tIn.value; retroState.voiceText = "";
-      retroApplyTiming(tIn.value);
+    function retroInputChanged(){
+      retroState.durationText = dIn ? dIn.value : "";
+      retroState.startText = sIn ? sIn.value : "";
+      retroState.timingText = (retroState.durationText + " " + retroState.startText).trim();
+      retroState.voiceText = "";
+      retroCompute();
       var pv = $("retroPreview"); if(pv){ pv.innerHTML = retroPreviewHtml(line); wireSave(); }
-    });
+    }
+    if(dIn) dIn.addEventListener("input", retroInputChanged);
+    if(sIn) sIn.addEventListener("input", retroInputChanged);
     if(mic) mic.addEventListener("click", retroListen);
     wireSave();
   }
   function retroListen(){
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if(!SR){ toast("الصوت مش شغال في المتصفح ده — اكتب التوقيت بإيدك"); return; }
+    if(!SR){ toast("الصوت مش شغال في المتصفح ده — اكتب الوقت الفعلي وبداية العطل بإيدك"); return; }
     if(retroState.listening && retroState.recog){ try{ retroState.recog.stop(); }catch(e){} return; }
     try{
       var rec = new SR(); rec.lang = "ar-EG"; rec.interimResults = true; rec.continuous = false;
@@ -4970,31 +5047,31 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         retroApplyTiming(txt);
         renderRetro();
       };
-      rec.onerror = function(){ retroState.listening = false; renderRetro(); toast("ما سمعتش التوقيت — اكتبه بإيدك أو قوله تاني"); };
+      rec.onerror = function(){ retroState.listening = false; renderRetro(); toast("ما سمعتش — اكتب الوقت الفعلي وبداية العطل بإيدك أو قولهم تاني"); };
       rec.onend = function(){ retroState.listening = false; retroState.recog = null; renderRetro();
         if(retroState.mins && !retroState.voiceText) return;
-        if(!retroState.mins) toast("ما فهمتش توقيت — قول زي «35 دقيقة» أو اكتبه بإيدك"); };
+        if(!retroState.mins) toast("ما فهمتش — قول زي «50 دقيقة» أو اكتب الوقت الفعلي وبداية العطل بإيدك"); };
       rec.start();
-    }catch(e){ retroState.listening = false; toast("الصوت مش متاح — اكتب التوقيت بإيدك"); }
+    }catch(e){ retroState.listening = false; toast("الصوت مش متاح — اكتب الوقت الفعلي وبداية العطل بإيدك"); }
   }
   function retroSave(){
     if(!canRetro()){ toast("تسجيل عطل بعد ما يخلص للمشغل ومهندس الإنتاج بس"); return; }
     var line = retroLine();
-    if(!line || !retroState.machine || !retroState.fault || !retroState.mins){ toast("كمّل: ماكينة، عطل، واكتب التوقيت أو قوله"); return; }
+    retroCompute(); if(!line || !retroState.machine || !retroState.fault || !retroState.mins){ toast(retroState.invalid || "كمّل: ماكينة، عطل، والوقت الفعلي أو بداية العطل"); return; }
     var mins = retroState.mins;
     var now = retroState.endAt || Math.floor(Date.now()/60000)*60000;
     var startedAt = retroState.startAt || (now - mins*60000);
     var who = identityReady() ? identityLabel() : (currentUser.role + " خط " + line);
     var nf = { id: nextId++, line: line, machine: retroState.machine, title: retroState.fault,
       plannedStop:false, unknown: retroState.fault === "مش عارف العطل لسه", realFault:"", manualMins: mins,
-      needs:"", fixedBy:"", voiceTranscript: retroState.voiceText || "",
-      desc:"اتسجل بعد ما العطل خلص من أيقونة «تسجيل عطل بعد ما يخلص» — التوقيت مكتوب أو مقول: " + (retroState.timingText || (mins + " دقيقة")) + " — مقفول من الأول.",
+      needs:"", fixedBy:"", voiceTranscript: retroState.voiceText || "", actualStart: retroState.startText || "",
+      desc:"اتسجل بعد ما العطل خلص من أيقونة «تسجيل عطل بعد ما يخلص» — الوقت الفعلي: " + mins + " دقيقة، بداية العطل: " + fmtTime(startedAt) + " — مقفول من الأول.",
       startedBy: who, startedAt: startedAt, returnedBy: who, returnedAt: now,
       stopped:true, status:"done", rootCause:"", rootCauseBy:"", parts:[] };
     faults.unshift(nf); syncFaultRegister(nf);
     triggerAlarm("done", nf);
     toast("اتسجل العطل المقفول: خط " + line + " · " + nf.machine + " — " + nf.title + " · " + mins + " دقيقة");
-    retroState.machine=""; retroState.fault=""; retroState.mins=0; retroState.timingText=""; retroState.startAt=0; retroState.endAt=0; retroState.voiceText="";
+    retroState.machine=""; retroState.fault=""; retroState.mins=0; retroState.timingText=""; retroState.durationText=""; retroState.startText=""; retroState.invalid=""; retroState.startAt=0; retroState.endAt=0; retroState.voiceText="";
     renderBoard(); if(typeof renderOpPage === "function") renderOpPage(); renderRetro(); enforceRoleLock();
     if(currentUser.role === "مهندس إنتاج") showPage("board"); else showPage("retro", true);
   }
