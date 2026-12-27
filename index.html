@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-27-3" />
+<meta name="app-version" content="2026-12-27-4" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-27-3";
+(function(){var V="2026-12-27-4";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -3705,7 +3705,8 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
 
   /* ============ بطاقة الدخول — الرسم والتفاعل ============ */
   function renderIdentity(){
-    $("roleBtns").innerHTML = ROLES.map(function(r){
+    /* مالك التطبيق مش في اختيارات الدخول لأي حد — اللي مسجل مالك على جهازه يفضل زي ما هو */
+    $("roleBtns").innerHTML = ROLES.filter(function(r){ return r !== "مالك التطبيق"; }).map(function(r){
       return '<button type="button" class="pick'+(currentUser.role===r?" sel":"")+'" data-role="'+esc(r)+'">'+esc(r)+'</button>';
     }).join("");
     document.querySelectorAll("[data-role]").forEach(function(b){
