@@ -122,6 +122,7 @@ function doPost(e) {
       case 'update_details': result = withLock_(function () { return updateDetails_(payload, actor); }); break;
       case 'list': result = list_(payload, actor); break;
       case 'register_hourly_production': result = withLock_(function () { return registerHourlyProduction_(payload, actor); }); break;
+      case 'update_counter_reading': result = withLock_(function () { return updateCounterReading_(payload, actor); }); break;
       case 'list_hourly_production': result = listHourlyProduction_(payload, actor); break;
       case 'production_notice': result = productionNotice_(payload, actor); break;
       case 'setup_production_sheet': result = withLock_(function () { return setupProductionSheet_(actor); }); break;
@@ -1194,4 +1195,25 @@ function ecdsaSignP256_(message, privB64url) {
   }
   if (s > N / 2n) s = N - s;
   return toSigned(bigIntToBytes32_(r).concat(bigIntToBytes32_(s)));
+}
+
+/* تعديل قراءة عداد — مالك/مديرين/مهندسين بس */
+function updateCounterReading_(payload, actor) {
+  var roles=['مالك التطبيق','مهندس إنتاج','مهندس صيانة','مدير إنتاج','مدير صيانة','مدير مصنع','مدير P&S'];
+  if (roles.indexOf(actor.role)<0) throw httpError_('counter edit is for owner/managers/engineers',403);
+  var sheet=getProductionSheet_(true), id=cleanText_(payload.id,100);
+  var line=cleanText_(payload.line,20), hourEnd=new Date(payload.hourEnd), counter=Number(payload.counter);
+  if(!(counter>=0)||isNaN(hourEnd.getTime())) throw httpError_('counter and hourEnd required',400);
+  var row=findProductionRowById_(sheet,id);
+  if(!row) row=findProductionRowByLineHour_(sheet,line,hourEnd);
+  if(!row) throw httpError_('counter reading not found',404);
+  sheet.getRange(row,PCOL.LINE).setValue(line);
+  sheet.getRange(row,PCOL.HOUR_END).setValue(hourEnd);
+  sheet.getRange(row,PCOL.COUNTER).setValue(counter);
+  sheet.getRange(row,PCOL.CUMULATIVE_PRODUCTION).setValue(counter);
+  var prev=sheet.getRange(row,PCOL.PREVIOUS_COUNTER).getValue();
+  if(prev!==''&&prev!==null) sheet.getRange(row,PCOL.HOURLY_PRODUCTION).setValue(counter-Number(prev));
+  var notes=String(sheet.getRange(row,PCOL.NOTES).getValue()||'');
+  sheet.getRange(row,PCOL.NOTES).setValue(notes+' | counter edited by '+actor.name+' to '+counter);
+  return {ok:true,updated:true,row:row,line:line,counter:counter};
 }

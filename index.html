@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-26-20" />
+<meta name="app-version" content="2026-12-27-1" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-26-20";
+(function(){var V="2026-12-27-1";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -5372,8 +5372,26 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         + (e.reason ? '<div class="f-desc">سبب الانخفاض: ' + esc(e.reason) + '</div>' : '')
         + '<div class="pe-meta">اتسجلت الساعة ' + fmtTime(e.at) + ' · بواسطة ' + esc(e.by || "—") + (e.photoUrl ? ' · معاها صورة العداد كإثبات' : ' · من غير صورة (الصورة اختيارية)') + '</div>'
         + (e.photoUrl ? '<img class="prod-photo-thumb" src="' + e.photoUrl + '" alt="صورة العداد كإثبات لقراءة الساعة ' + esc(e.hourLabel) + '" />' : '')
+        + (canEditFault() ? '<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:900">✏️ تعديل قراءة العداد</summary><div style="display:grid;gap:8px;margin-top:8px"><label style="font-weight:800">الخط <select class="mini-inp" data-counter-line="'+esc(e.serverId||e.id)+'">'+["4","5","6","8"].map(function(L){return '<option value="'+L+'"'+(L===e.line?' selected':'')+'>خط '+L+'</option>';}).join("")+'</select></label><label style="font-weight:800">الساعة (نهاية الساعة) <input type="datetime-local" class="mini-inp" data-counter-hour="'+esc(e.serverId||e.id)+'" value="'+toLocalInput(hourEndOf(e.at))+'" /></label><label style="font-weight:800">قراءة العداد الصح <input type="number" min="0" class="mini-inp" data-counter-val="'+esc(e.serverId||e.id)+'" value="'+esc(e.reading)+'" /></label><button type="button" class="btn-small" data-counter-save="'+esc(e.serverId||e.id)+'">حفظ تعديل العداد</button></div></details>' : '')
         + '</article>';
     }).join("");
+    listEl.querySelectorAll("[data-counter-save]").forEach(function(btn){ btn.addEventListener("click",function(){
+      if(!canEditFault()){ toast("تعديل العداد للمالك والمديرين والمهندسين بس"); return; }
+      var key=btn.getAttribute("data-counter-save"), entry=null;
+      ["4","5","6","8"].forEach(function(L){ (HOURLY[L]||[]).forEach(function(x){ if(String(x.serverId||x.id)===key) entry=x; }); });
+      if(!entry) return;
+      var scope=btn.closest("details")||document;
+      var nl=scope.querySelector('[data-counter-line="'+key+'"]').value;
+      var nh=scope.querySelector('[data-counter-hour="'+key+'"]').value;
+      var nv=+scope.querySelector('[data-counter-val="'+key+'"]').value;
+      if(!(nv>=0)||!nh){ toast("اكتب قراءة العداد الصح والساعة"); return; }
+      var oldLine=entry.line;
+      HOURLY[oldLine]=HOURLY[oldLine].filter(function(x){return x!==entry;});
+      entry.line=nl; entry.reading=nv; entry.at=new Date(nh).getTime()-60000; entry.editedBy=identityLabel();
+      HOURLY[nl].push(entry); normalizeHourly(); persistState();
+      queueSync({action:"update_counter_reading", id:entry.serverId||entry.id, line:"Line "+nl, hourEnd:new Date(nh).toISOString(), counter:nv, counterReading:nv});
+      renderProd(); toast("اتعدّلت قراءة العداد خط "+nl+" وبقت "+fmt(nv)+" واتبعتت للشيت");
+    }); });
     renderShiftStrips();
   }
   /* صوت العداد: «العداد 12300» — الرقم بيتلقط ويتكتب في الخانة، والمشغل يراجعه ويصحّحه قبل الحفظ */
