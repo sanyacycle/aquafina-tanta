@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-27-2" />
+<meta name="app-version" content="2026-12-27-3" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-27-2";
+(function(){var V="2026-12-27-3";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -452,7 +452,7 @@ window.addEventListener("appinstalled", function(){ window.__installPrompt = nul
   .file-status.warn b{color:var(--warn)}
   .file-status .ltr{direction:ltr;unicode-bidi:embed;font-variant-numeric:tabular-nums}
 
-  /* ---------- صفحة الإدارة (PIN) ---------- */
+  /* ---------- صفحة الإدارة ---------- */
   .pin-card{background:var(--surface);border:2px solid var(--warn);border-radius:20px;box-shadow:var(--shadow);padding:22px;max-width:520px}
   .pin-card h3{margin:0 0 8px;font-size:17px;font-weight:900}
   .pin-card p{margin:0 0 14px;font-size:13.5px;color:var(--ink2);line-height:1.85;font-weight:600}
@@ -1396,7 +1396,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     </div>
   </section>
 
-  <!-- Admin: إعدادات السكيدول والكفاءة — مقفولة بـ PIN، ومش ظاهرة في صفحات المشغلين والأدوار التانية -->
+  <!-- Admin: إعدادات السكيدول والكفاءة — من غير باسورد للمالك والمديرين، ومش ظاهرة في صفحات المشغلين والأدوار التانية -->
   <section data-page="admin" aria-labelledby="h-admin">
     <div class="sec-head">
       <img class="head-logo" src="data:," data-fill="logo" alt="" aria-hidden="true" width="34" height="34" />
@@ -1404,20 +1404,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       <span class="hint">الصفحة دي للإدارة بس: رفع شيت السكيدول، وتعديل سرعات السكيدول والسرعات المستهدفة، والتوقفات المخططة والساعات اللي الكفاءة بتتحسب عليها. صفحات المشغلين وباقي الأدوار مفيهاش أي إعدادات من دي — السكيدول عندهم للعرض بس</span>
     </div>
 
-    <!-- بوابة الـ PIN -->
-    <div class="pin-card" id="adminGate">
-      <h3>الصفحة دي مقفولة — اكتب باسورد الإدارة (4 أرقام)</h3>
-      <p>اكتب الـ PIN المكوّن من 4 أرقام عشان إعدادات السكيدول والكفاءة تفتح. تنبيه صريح: الـ PIN هنا داخل النموذج التجريبي للتجربة بس ومش حماية حقيقية — أي حد يقدر يشوفه من كود الصفحة. الحماية الحقيقية في النسخة الحية هتبقى صلاحية إدارة على السيرفر نفسه، بحيث الإعدادات ما توصلش أصلًا لغير المخوّلين.</p>
-      <div class="pin-row">
-        <input type="password" class="pin-inp" id="adminPin" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]*" placeholder="••••" aria-label="باسورد الإدارة من 4 أرقام" />
-        <button type="button" class="btn-submit" id="adminUnlock" style="min-height:56px">فتح الإدارة</button>
-      </div>
-      <div class="pin-err" id="adminPinErr">الـ PIN مش صح — راجع الباسورد وحاول تاني.</div>
-    </div>
-
-    <!-- محتوى الإدارة — بيظهر بعد الـ PIN الصح بس -->
-    <div id="adminContent" style="display:none">
-      <div class="admin-locked-note">إنت داخل الإدارة دلوقتي. أي تعديل هنا بيأثر على حساب الكفاءة المعروض لكل الناس، فخلي التعديل محسوب. <button type="button" class="btn-small ghosty" id="adminLock" style="margin-inline-start:8px">قفل الإدارة</button></div>
+    <!-- محتوى الإدارة — يفتح على طول للمالك والمديرين من غير باسورد -->
+    <div id="adminContent">
+      <div class="admin-locked-note">إنت داخل الإدارة دلوقتي. أي تعديل هنا بيأثر على حساب الكفاءة المعروض لكل الناس، فخلي التعديل محسوب.</div>
 
       <div class="day-tabs" id="adminDayTabs">
         <button type="button" class="day-tab" data-day="yesterday">امبارح</button>
@@ -1443,7 +1432,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
         <div class="plan-perm no" id="adminPlanPerm" role="status"></div>
         <div style="font-size:13px;font-weight:700;color:var(--ink2);line-height:1.8" id="adminSchedNoteText"></div>
         <div class="admin-plan-grid" id="adminPlanGrid"></div>
-        <p class="util-note">التعديل هنا — لو دورك يسمح — بيأثر فورًا على بحث النموذج في نفس جلسة الفتح دي، وبيظهر في صفحة السكيدول عند الكل كمصدر البحث. الـ PIN لوحده مش صلاحية تخطيط: لازم دورك يكون مهندس إنتاج أو مدير إنتاج.</p>
+        <p class="util-note">التعديل هنا — لو دورك يسمح — بيأثر فورًا على بحث النموذج في نفس جلسة الفتح دي، وبيظهر في صفحة السكيدول عند الكل كمصدر البحث. صلاحية التخطيط لدور مهندس إنتاج أو مدير إنتاج بس.</p>
       </div>
 
       <div class="sched">
@@ -3659,7 +3648,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
       permEl.className = "plan-perm " + (canMarkPlanned() ? "ok" : "no");
       permEl.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>' + (canMarkPlanned()
         ? "<b>دورك يسمح بتعديل قايمة المخطط:</b> إنت " + esc(currentUser.role) + " — أي إضافة أو شيل هنا هيتسجل باسمك."
-        : "<b>قايمة المخطط مقفولة لدورك:</b> تعديلها صلاحية <b>مهندس إنتاج ومدير إنتاج بس</b> — صيانة لا، مدير صيانة لا، أي حد تاني لا، والـ PIN لوحده مش صلاحية تخطيط. الاختيارات تحت للعرض بس لدورك.") + '</span>';
+        : "<b>قايمة المخطط مقفولة لدورك:</b> تعديلها صلاحية <b>مهندس إنتاج ومدير إنتاج بس</b> — صيانة لا، مدير صيانة لا، أي حد تاني لا. الاختيارات تحت للعرض بس لدورك.") + '</span>';
     }
     var noteEl = $("adminSchedNoteText");
     if(noteEl) noteEl.innerHTML = (sp.note ? 'ملاحظة السكيدول: «' + esc(sp.note) + '»' : 'مفيش ملاحظة مكتوبة لليوم ده.') + (sp.decidedBy ? '<br>آخر قرار تخطيط: <b>' + esc(sp.decidedBy) + '</b>' + (sp.decidedAt ? ' — الساعة ' + fmtTime(sp.decidedAt) : '') : '');
@@ -3953,43 +3942,6 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
   dz.addEventListener("drop", function(e){
     var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     handleSchedFile(f);
-  });
-
-  /* ============ بوابة إدارة — PIN من 4 أرقام ============
-     الـ PIN ده للتجربة داخل النموذج بس ومش حماية حقيقية (باين في كود الصفحة) —
-     النسخة الحية لازم صلاحية الإدارة تتظبط على السيرفر.
-     القيمة مش معروضة في أي مكان في الواجهة */
-  var ADMIN_PIN = "2468";
-  var adminUnlocked = false;
-  function tryAdminUnlock(){
-    var v = $("adminPin").value.trim();
-    if(v === ADMIN_PIN){
-      adminUnlocked = true;
-      $("adminGate").style.display = "none";
-      $("adminContent").style.display = "";
-      $("adminPinErr").classList.remove("show");
-      $("adminPin").value = "";
-      renderSched();
-      toast("اتفتحت الإدارة — إعدادات السكيدول والكفاءة جاهزة للتعديل");
-    } else {
-      $("adminPinErr").classList.add("show");
-      $("adminPin").value = "";
-      $("adminPin").focus();
-    }
-  }
-  $("adminUnlock").addEventListener("click", tryAdminUnlock);
-  $("adminPin").addEventListener("keydown", function(ev){
-    if(ev.key === "Enter"){ ev.preventDefault(); tryAdminUnlock(); }
-  });
-  $("adminPin").addEventListener("input", function(){
-    this.value = this.value.replace(/[^0-9]/g, "").slice(0, 4);
-    $("adminPinErr").classList.remove("show");
-  });
-  $("adminLock").addEventListener("click", function(){
-    adminUnlocked = false;
-    $("adminContent").style.display = "none";
-    $("adminGate").style.display = "";
-    toast("اتقفلت الإدارة");
   });
 
   /* ============ التسجيل بالصوت — كلام بدل كتابة ============
