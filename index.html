@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-27-1" />
+<meta name="app-version" content="2026-12-27-2" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-27-1";
+(function(){var V="2026-12-27-2";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -5216,7 +5216,12 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     var raw = $("prodReading").value.trim().replace(/[٠-٩]/g,function(d){return "٠١٢٣٤٥٦٧٨٩".indexOf(d);}).replace(/[,،\s]/g,"");
     var reading = raw === "" ? null : Math.round(+raw); /* الرقم المدخل يتحفظ زي ما هو بالظبط */
     var __lastAny = line ? prodLast(line) : null;
-    var __last = line ? (prodLastToday(line) || (__lastAny && (hourEndOf(Date.now())-hourEndOf(__lastAny.at))<=7200000 ? __lastAny : null)) : null;
+    /* يوم تشغيل جديد (من 08:00): قراءة امبارح الأخيرة (مثلًا 36,150 على 08:00)
+       ما تتخصمش من أول قراءة النهاردة (09:00) ولا تمنعها كأنها أقل منها —
+       أول قراءة في اليوم إنتاجها = الرقم نفسه من الصفر، من غير reset. */
+    var __opStart=function(ts){ var d=new Date(ts); var s=new Date(d.getFullYear(),d.getMonth(),d.getDate(),8,0,0,0); if(d<s) s.setDate(s.getDate()-1); return s.getTime(); };
+    var __sameOpDay = !!(__lastAny && __opStart(hourEndOf(Date.now())-1)===__opStart(hourEndOf(__lastAny.at)-1));
+    var __last = line ? (prodLastToday(line) || (__sameOpDay && (hourEndOf(Date.now())-hourEndOf(__lastAny.at))<=7200000 ? __lastAny : null)) : null;
     var info = { line:line, reading:reading, last: __last, hourly:null, expected:null, eff:null, diff:null, blocked:false, isBase:false, isReset:false, elapsedMin:null };
     if(!line || reading === null || isNaN(reading) || reading < 0) return info;
     if(!info.last){ info.isBase = true; return info; }
