@@ -14,10 +14,10 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="icon" type="image/svg+xml" sizes="192x192" href="icon-192.svg" />
 <link rel="icon" type="image/svg+xml" sizes="512x512" href="icon-512.svg" />
-<meta name="app-version" content="2026-12-27-4" />
+<meta name="app-version" content="2026-12-27-5" />
 <script>
 /* فحص تحديث تلقائي: لو نزلت نسخة أحدث، حدّث مرة واحدة بدل الكاش القديم */
-(function(){var V="2026-12-27-4";
+(function(){var V="2026-12-27-5";
 function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(d){if(d&&d.version&&d.version!==V&&sessionStorage.getItem("aqUpd")!==d.version){sessionStorage.setItem("aqUpd",d.version);location.replace(location.pathname+"?v="+encodeURIComponent(d.version));}}).catch(function(){});}
 chk();setInterval(chk,300000);})();
 </script>
@@ -1778,9 +1778,9 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
     "مشغل": ["voice","retro","production","shift1","shift2","shift3","daily"],
     "مهندس إنتاج": ["home","retro","shifteff","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
     "مهندس صيانة": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
-    "مدير إنتاج": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
+    "مدير إنتاج": ["home","shifteff","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
     "مدير صيانة": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","help"],
-    "مدير مصنع": ["home","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
+    "مدير مصنع": ["home","shifteff","production","shift1","shift2","shift3","daily","yesterday","register","board","schedule","account","admin","adminchat","help"],
     "مدير P&S": ["home","production","shift1","shift2","shift3","daily","yesterday","board","schedule","account","help"],
     "فني صيانة كهربية": ["board","register","account"],
     "فني صيانة ميكانيكية": ["board","register","account"],
@@ -5785,7 +5785,7 @@ try{ var _id=JSON.parse(localStorage.getItem("aquafinaIdentity")||"null"); if(_i
      تسجيل قراءة آخر ساعة) بيظهر تنبيه جوه التطبيق مرة واحدة لكل وردية
      على الجهاز، وتنبيه موبايل لو مفعّل. الموبايل مقفول خالص محتاج Push
      مش موجود لسه — التنبيه بيظهر أول ما يفتح التطبيق بعد نهاية الوردية. */
-  function isProdEngineer(){ return identityReady() && currentUser.role === "مهندس إنتاج"; }
+  function isProdEngineer(){ return identityReady() && ["مهندس إنتاج","مالك التطبيق","مدير إنتاج","مدير مصنع"].indexOf(currentUser.role) !== -1; }
   function shiftSummaryFor(line, defIdx, dayKey){
     var w = shiftWindowFor(dayKey || "today", defIdx);
     var r = shiftSlotProduction(line, w.start, w.end);
